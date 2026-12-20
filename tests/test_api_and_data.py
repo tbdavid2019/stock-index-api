@@ -297,3 +297,50 @@ exec "{sys.executable}" "$@"
     assert all(json.loads(item["value"]) == {"TEST": "Example"} for item in bulk)
 
 
+def test_record_index_change_logs_only_real_diffs(tmp_path, monkeypatch):
+    monkeypatch.setattr(crawler_i18n, "HISTORY_DIR", tmp_path)
+    log_path = tmp_path / "changes.jsonl"
+
+    # Empty baseline must not dump a fake initial diff
+    assert crawler_i18n.record_index_change("0050", {}, {"2330": "台積電"}) is False
+    assert not log_path.exists()
+
+    # Identical snapshots must not write anything
+    assert crawler_i18n.record_index_change("0050", {"2330": "台積電"}, {"2330": "台積電"}) is False
+    assert not log_path.exists()
+
+    # Real diff records added, removed, and renamed entries
+    old = {"2330": "台積電", "1101": "台泥", "2883": "開發金"}
+    new = {"2330": "台積電", "2454": "聯發科", "2883": "凱基金"}
+    assert crawler_i18n.record_index_change("0050", old, new) is True
+    lines = log_path.read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 1
+    rec = json.loads(lines[0])
+    assert rec["index"] == "0050"
+    assert rec["count"] == 3
+    assert rec["added"] == {"2454": "聯發科"}
+    assert rec["removed"] == {"1101": "台泥"}
+    assert rec["renamed"] == {"2883": {"from": "開發金", "to": "凱基金"}}
+
+
+def test_archive_quarterly_snapshot_is_idempotent(tmp_path, monkeypatch):
+    data_dir = tmp_path / "data"
+    hist_dir = tmp_path / "history"
+    data_dir.mkdir()
+    (data_dir / "fund_0050.json").write_text('{"2330": "台積電"}', encoding="utf-8")
+    monkeypatch.setattr(crawler_mops, "DATA_DIR", data_dir)
+    monkeypatch.setattr(crawler_mops, "HISTORY_DIR", hist_dir)
+
+    sections = [{"fund_code": "0050", "file": "fund_0050.json", "holdings_count": 1}]
+    assert crawler_mops.archive_quarterly_snapshot(115, 3, sections) is True
+    snap = hist_dir / "quarterly" / "115Q3"
+    assert (snap / "fund_0050.json").is_file()
+    assert (snap / "funds_summary.json").is_file()
+
+    # Repeating same quarter skips cleanly without overwriting
+    (data_dir / "fund_0050.json").write_text('{"2454": "聯發科"}', encoding="utf-8")
+    assert crawler_mops.archive_quarterly_snapshot(115, 3, sections) is False
+    assert json.loads((snap / "fund_0050.json").read_text(encoding="utf-8")) == {"2330": "台積電"}
+
+
+

@@ -82,6 +82,22 @@ pytest -q
 
 ---
 
+## 研究與歷史紀錄 (`history/`)
+
+每次 `git pull` 後即可直接離線分析所有歷史變動，不需要重翻 Git commit：
+- **`history/changes.jsonl`**：每次指數成分股有變動時追加一行（只記 `added` / `removed` / `renamed`，一年 `< 1 MB`）。
+- **`history/quarterly/{roc_year}Q{season}/`**：每季封存一次 61 檔 MOPS 台股 ETF 原始持股與 `funds_summary.json`（同季冪等不覆寫，一年約 `278 KB`）。
+
+```python
+import pandas as pd
+
+# 讀取所有成分股換股／更名紀錄
+df = pd.read_json("history/changes.jsonl", lines=True)
+print(df[df["index"] == "00919"])
+```
+
+---
+
 ## Cloudflare Workers KV 邊緣發布
 
 執行 `upload2KV.sh` 會先依序執行爬蟲，再依 `indices.json` 驗證所有 75 個 JSON 檔並以 **`wrangler kv bulk put`** 批次發布至 Cloudflare Workers KV：

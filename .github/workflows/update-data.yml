@@ -63,6 +63,7 @@ jobs:
             "data/*_data.json"
             "data/fund_*.json"
             "data/funds_summary.json"
+            "history"
           )
           if [[ -z "$(git status --porcelain -- "${DATA_PATHSPEC[@]}")" ]]; then
             echo "No data changes to commit."

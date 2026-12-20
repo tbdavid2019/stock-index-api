@@ -8,6 +8,7 @@ import logging
 import os
 from pathlib import Path
 import re
+import shutil
 import sys
 import tempfile
 from zoneinfo import ZoneInfo
@@ -24,10 +25,11 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-# 設定資料目錄（以專案根目錄為基準，可透過 DATA_DIR 環境變數覆寫）
+# 設定資料目錄（以專案根目錄為基準，可透過 DATA_DIR / HISTORY_DIR 環境變數覆寫）
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = Path(os.getenv("DATA_DIR", BASE_DIR / "data")).resolve()
 DATA_DIR.mkdir(parents=True, exist_ok=True)
+HISTORY_DIR = Path(os.getenv("HISTORY_DIR", BASE_DIR / "history")).resolve()
 
 TAIPEI_TZ = ZoneInfo("Asia/Taipei")
 
@@ -307,6 +309,27 @@ def parse_individual_funds(html_content: str, year: int | None = None, season: i
     return fund_sections
 
 
+def archive_quarterly_snapshot(year: int, season: int, fund_sections: list) -> bool:
+    """每季僅封存一次完整 MOPS 基金持股快照至 history/quarterly/{year}Q{season}/（冪等）"""
+    target_dir = HISTORY_DIR / "quarterly" / f"{year}Q{season}"
+    summary_dst = target_dir / "funds_summary.json"
+    if summary_dst.is_file():
+        logger.info("Quarterly snapshot %s already exists; skipping archive", target_dir)
+        return False
+
+    target_dir.mkdir(parents=True, exist_ok=True)
+    copied = 0
+    for section in fund_sections:
+        filename = section["file"]
+        src = DATA_DIR / filename
+        if src.is_file():
+            shutil.copy2(src, target_dir / filename)
+            copied += 1
+    _atomic_write_json(summary_dst, fund_sections)
+    logger.info("Archived quarterly snapshot %dQ%d (%d files) to %s", year, season, copied, target_dir)
+    return True
+
+
 def get_all_fund_holdings(year: int, season: int) -> list:
     """獲取 MOPS 所有台股 ETF 的季度持股資料並分別儲存"""
     url = "https://mopsov.twse.com.tw/mops/web/ajax_t78sb04"
@@ -356,6 +379,7 @@ def get_all_fund_holdings(year: int, season: int) -> list:
         "Saved summary (%d funds, %d mapped with ticker) to %s",
         len(fund_sections), mapped_count, summary_path,
     )
+    archive_quarterly_snapshot(year, season, fund_sections)
     return fund_sections
 
 

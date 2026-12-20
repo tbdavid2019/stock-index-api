@@ -1,9 +1,11 @@
+from datetime import datetime
 import json
 import logging
 import os
 from pathlib import Path
 import re
 import tempfile
+from zoneinfo import ZoneInfo
 import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
@@ -15,10 +17,12 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-# 創建數據目錄（以專案根目錄為基準，可透過 DATA_DIR 環境變數覆寫）
+# 創建數據目錄（以專案根目錄為基準，可透過 DATA_DIR / HISTORY_DIR 環境變數覆寫）
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = Path(os.getenv("DATA_DIR", BASE_DIR / "data")).resolve()
 DATA_DIR.mkdir(parents=True, exist_ok=True)
+HISTORY_DIR = Path(os.getenv("HISTORY_DIR", BASE_DIR / "history")).resolve()
+TAIPEI_TZ = ZoneInfo("Asia/Taipei")
 
 DEFAULT_HEADERS = {
     "User-Agent": (
@@ -280,10 +284,49 @@ def load_cached_json(filename: str) -> dict:
         return {}
 
 
-def save_stock_data(data: dict, filename: str) -> None:
-    """以原子寫入 (temp file + os.replace) 保存數據到 JSON 檔案"""
+def record_index_change(index_name: str, old_data: dict, new_data: dict) -> bool:
+    """比對前後快照，僅在有新增／剔除／更名時追加一筆 JSONL 至 history/changes.jsonl"""
+    if not old_data or not new_data:
+        return False
+
+    old_keys = set(old_data.keys())
+    new_keys = set(new_data.keys())
+    added = {k: new_data[k] for k in sorted(new_keys - old_keys)}
+    removed = {k: old_data[k] for k in sorted(old_keys - new_keys)}
+    renamed = {
+        k: {"from": old_data[k], "to": new_data[k]}
+        for k in sorted(old_keys & new_keys)
+        if old_data[k] != new_data[k]
+    }
+
+    if not added and not removed and not renamed:
+        return False
+
+    HISTORY_DIR.mkdir(parents=True, exist_ok=True)
+    record = {
+        "date": datetime.now(TAIPEI_TZ).strftime("%Y-%m-%d"),
+        "index": index_name,
+        "count": len(new_data),
+        "added": added,
+        "removed": removed,
+        "renamed": renamed,
+    }
+    log_path = HISTORY_DIR / "changes.jsonl"
+    with open(log_path, "a", encoding="utf-8") as f:
+        f.write(json.dumps(record, ensure_ascii=False) + "\n")
+    logger.info(
+        "Recorded diff for %s in %s (+%d / -%d / ~%d)",
+        index_name, log_path, len(added), len(removed), len(renamed),
+    )
+    return True
+
+
+def save_stock_data(data: dict, filename: str, index_name: str | None = None) -> None:
+    """以原子寫入 (temp file + os.replace) 保存數據到 JSON 檔案，並記錄變更日誌"""
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     filepath = DATA_DIR / filename
+    old_data = load_cached_json(filename) if index_name else {}
+
     fd, tmp_path = tempfile.mkstemp(prefix=f".{filename}.", suffix=".tmp", dir=DATA_DIR)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
@@ -295,6 +338,9 @@ def save_stock_data(data: dict, filename: str) -> None:
             os.unlink(tmp_path)
         raise
     logger.info("Saved %d items to %s", len(data), filepath)
+
+    if index_name:
+        record_index_change(index_name, old_data, data)
 
 
 def _fetch_wiki_table(
@@ -715,14 +761,14 @@ def collect_all_indices() -> dict:
     # 1. 台灣大盤全市場 (TWSE / TPEx / TW_ALL)
     taiex = get_twse_taiex_data()
     if len(taiex) >= 900:
-        save_stock_data(taiex, "taiex_data.json")
+        save_stock_data(taiex, "taiex_data.json", index_name="TAIEX")
         results["TAIEX"] = len(taiex)
     else:
         logger.warning("Skipping TAIEX update (count=%d)", len(taiex))
 
     tpex = get_tpex_otc_data()
     if len(tpex) >= 700:
-        save_stock_data(tpex, "tpex_data.json")
+        save_stock_data(tpex, "tpex_data.json", index_name="TPEX")
         results["TPEX"] = len(tpex)
     else:
         logger.warning("Skipping TPEX update (count=%d)", len(tpex))
@@ -730,7 +776,7 @@ def collect_all_indices() -> dict:
     # 必須同時具備上市與上櫃完整清單才覆寫 TW_ALL，避免半邊市場覆蓋
     if len(taiex) >= 900 and len(tpex) >= 700:
         twall = {**taiex, **tpex}
-        save_stock_data(twall, "twall_data.json")
+        save_stock_data(twall, "twall_data.json", index_name="TW_ALL")
         results["TW_ALL"] = len(twall)
     else:
         logger.warning("Skipping TW_ALL update because TAIEX or TPEX data is incomplete")
@@ -767,7 +813,7 @@ def collect_all_indices() -> dict:
         if not data:
             logger.warning("No MOPS source file found for %s (checked %s)", canonical, src_candidates)
             continue
-        save_stock_data(data, target_file)
+        save_stock_data(data, target_file, index_name=canonical)
         results[canonical] = len(data)
 
     for canonical, target_file, fallback_dict, min_count, mops_fb in (
@@ -779,41 +825,41 @@ def collect_all_indices() -> dict:
             canonical, target_file, fallback_dict, min_count=min_count, mops_file=mops_fb,
         )
         if etf_data:
-            save_stock_data(etf_data, target_file)
+            save_stock_data(etf_data, target_file, index_name=canonical)
             results[canonical] = len(etf_data)
 
     tpex50_data = get_tpex50_data()
     if tpex50_data:
-        save_stock_data(tpex50_data, "tpex50_data.json")
+        save_stock_data(tpex50_data, "tpex50_data.json", index_name="TPEX50")
         results["TPEX50"] = len(tpex50_data)
 
     # 3. 美股 (SP500, NASDAQ100, DOWJONES, SOX)
     for k in ("sp500", "nasdaq100", "dowjones"):
         us_data = get_us_slickcharts_data(k)
         if us_data:
-            save_stock_data(us_data, f"{k}_data.json")
+            save_stock_data(us_data, f"{k}_data.json", index_name=k.upper())
             results[k.upper()] = len(us_data)
 
     sox_data = get_sox_data()
     if sox_data:
-        save_stock_data(sox_data, "sox_data.json")
+        save_stock_data(sox_data, "sox_data.json", index_name="SOX")
         results["SOX"] = len(sox_data)
 
     # 4. 日股 (NIKKEI225)
     jp_data = get_nikkei225_data()
     if jp_data:
-        save_stock_data(jp_data, "nikkei225_data.json")
+        save_stock_data(jp_data, "nikkei225_data.json", index_name="NIKKEI225")
         results["NIKKEI225"] = len(jp_data)
 
     # 5. 港股 (HSI, HSTECH)
     hsi_data = get_hsi_data()
     if hsi_data:
-        save_stock_data(hsi_data, "hsi_data.json")
+        save_stock_data(hsi_data, "hsi_data.json", index_name="HSI")
         results["HSI"] = len(hsi_data)
 
     hstech_data = get_hstech_data()
     if hstech_data:
-        save_stock_data(hstech_data, "hstech_data.json")
+        save_stock_data(hstech_data, "hstech_data.json", index_name="HSTECH")
         results["HSTECH"] = len(hstech_data)
 
     # 6. 歐股 (DAX40, FTSE100, EUROSTOXX50)
@@ -824,7 +870,7 @@ def collect_all_indices() -> dict:
     ):
         eu_data = fetcher()
         if eu_data:
-            save_stock_data(eu_data, fn)
+            save_stock_data(eu_data, fn, index_name=canonical)
             results[canonical] = len(eu_data)
 
     return results

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-20
+
+### Added
+- **輕量歷史紀錄與研究封存 (`history/`)**：
+  - `crawler-i18n.py` 新增 `record_index_change()`：每次更新前比對舊快照，僅在有 `added` / `removed` / `renamed` 實際變動時追加一行至 `history/changes.jsonl`（台北時間日期，一年 `< 1 MB`；空舊檔或無變動皆不寫入）。
+  - `crawler-mops-individual.py` 新增 `archive_quarterly_snapshot()`：每季冪等封存一次 61 檔 MOPS 基金持股與 `funds_summary.json` 至 `history/quarterly/{year}Q{season}/`（一年約 `278 KB`）。
+  - 兩支爬蟲均支援 `HISTORY_DIR` 環境變數覆寫。
+  - `.github/workflows/update-data.yml` 將 `history/changes.jsonl` 與 `history/quarterly` 納入自動 commit 範圍。
+  - 補齊 `tests/test_api_and_data.py` 單元測試與 `readme.md` 研究查詢範例。
+
 ## [1.4.0] - 2026-12-20
 
 ### Added
