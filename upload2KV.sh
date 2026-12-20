@@ -3,101 +3,92 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DATA_DIR="$ROOT_DIR/data"
+MANIFEST_PATH="$ROOT_DIR/indices.json"
+CUSTOM_PYTHON_BIN="${PYTHON_BIN:-}"
 PYTHON_BIN="${PYTHON_BIN:-python3}"
 KV_NAMESPACE_ID="${CLOUDFLARE_KV_NAMESPACE_ID:-}"
+KV_API_TOKEN="${CLOUDFLARE_API_TOKEN:-}"
+KV_ACCOUNT_ID="${CLOUDFLARE_ACCOUNT_ID:-}"
 
-if [[ -z "$KV_NAMESPACE_ID" ]]; then
-  echo "CLOUDFLARE_KV_NAMESPACE_ID is required." >&2
+if [[ -z "$KV_NAMESPACE_ID" || -z "$KV_API_TOKEN" || -z "$KV_ACCOUNT_ID" ]]; then
+  echo "CLOUDFLARE_KV_NAMESPACE_ID, CLOUDFLARE_API_TOKEN, and CLOUDFLARE_ACCOUNT_ID are required." >&2
   exit 1
 fi
 
-if [[ -z "${GITHUB_ACTIONS:-}" && -z "${VIRTUAL_ENV:-}" && -f "$ROOT_DIR/.venv/bin/activate" ]]; then
-  # Use the local virtual environment automatically for manual runs.
+if [[ -z "$CUSTOM_PYTHON_BIN" && -z "${GITHUB_ACTIONS:-}" && -z "${VIRTUAL_ENV:-}" && -f "$ROOT_DIR/.venv/bin/activate" ]]; then
+  # Use the local virtual environment automatically when PYTHON_BIN is not explicitly provided.
   # shellcheck disable=SC1091
   source "$ROOT_DIR/.venv/bin/activate"
 fi
 
 cd "$ROOT_DIR"
 
-"$PYTHON_BIN" crawler-mops-individual.py || true
+"$PYTHON_BIN" crawler-mops-individual.py
 "$PYTHON_BIN" crawler-i18n.py
 
-cd "$DATA_DIR"
-
-if [[ ! -d node_modules ]]; then
+if [[ ! -d "$DATA_DIR/node_modules" ]]; then
   echo "Node.js dependencies are missing in $DATA_DIR. Run 'npm ci' in the data directory first." >&2
   exit 1
 fi
 
-upload_json() {
-  local key="$1"
-  local file_path="$2"
+# 依 indices.json 驗證所有標準 JSON 檔並產生單一 Wrangler bulk payload
+BULK_FILE="$(mktemp "${TMPDIR:-/tmp}/kv-bulk.XXXXXX.json")"
+trap 'rm -f "$BULK_FILE"' EXIT
 
-  if [[ -f "$file_path" ]]; then
-    npx wrangler kv key put "$key" \
-      --namespace-id="$KV_NAMESPACE_ID" \
-      --path "$file_path" \
-      --remote
-  else
-    echo "Warning: File $file_path does not exist, skipping key $key" >&2
-  fi
-}
+"$PYTHON_BIN" - "$MANIFEST_PATH" "$DATA_DIR" "$BULK_FILE" <<'PY'
+import json
+import sys
+from pathlib import Path
 
-# --- US Markets ---
-upload_json "SP500" "sp500_data.json"
-upload_json "nasdaq100" "nasdaq100_data.json"
-upload_json "NASDAQ100" "nasdaq100_data.json"
-upload_json "dowjones" "dowjones_data.json"
-upload_json "DOWJONES" "dowjones_data.json"
-upload_json "SOX" "sox_data.json"
-upload_json "PHLX" "sox_data.json"
+manifest_path = Path(sys.argv[1])
+data_dir = Path(sys.argv[2])
+bulk_path = Path(sys.argv[3])
 
-# --- JP Markets ---
-upload_json "NIKKEI225" "nikkei225_data.json"
-upload_json "N225" "nikkei225_data.json"
-upload_json "JP225" "nikkei225_data.json"
+with open(manifest_path, "r", encoding="utf-8") as f:
+    manifest = json.load(f)
 
-# --- TW Core ETFs & Popular Indices ---
-upload_json "TW0050" "tw0050_data.json"
-upload_json "0050" "tw0050_data.json"
-upload_json "TW0100" "tw0100_data.json"
-upload_json "0100" "tw0100_data.json"
-upload_json "TW0051" "tw0100_data.json"
-upload_json "0051" "tw0100_data.json"
-upload_json "TW0056" "tw0056_data.json"
-upload_json "0056" "tw0056_data.json"
-upload_json "TW00878" "tw00878_data.json"
-upload_json "00878" "tw00878_data.json"
-upload_json "TW00919" "tw00919_data.json"
-upload_json "00919" "tw00919_data.json"
-upload_json "TW00929" "tw00929_data.json"
-upload_json "00929" "tw00929_data.json"
-upload_json "TW00940" "tw00940_data.json"
-upload_json "00940" "tw00940_data.json"
-upload_json "TW00713" "tw00713_data.json"
-upload_json "00713" "tw00713_data.json"
-upload_json "TW00850" "tw00850_data.json"
-upload_json "00850" "tw00850_data.json"
-upload_json "TPEX50" "tpex50_data.json"
-upload_json "006201" "tpex50_data.json"
+bulk_entries = []
+seen_keys = set()
+errors = []
 
-# --- TW Whole Markets (TWSE / TPEx / All) ---
-upload_json "TAIEX" "taiex_data.json"
-upload_json "TWSE" "taiex_data.json"
-upload_json "TPEX" "tpex_data.json"
-upload_json "OTC" "tpex_data.json"
-upload_json "TW_ALL" "twall_data.json"
-upload_json "TWALL" "twall_data.json"
+for market, entries in manifest.get("markets", {}).items():
+    for entry in entries:
+        canonical = entry["canonical"]
+        filename = entry["filename"]
+        file_path = data_dir / filename
+        if not file_path.is_file():
+            errors.append(f"Missing file for {market}:{canonical}: {file_path}")
+            continue
+        try:
+            with open(file_path, "r", encoding="utf-8") as df:
+                parsed = json.load(df)
+        except Exception as exc:
+            errors.append(f"Invalid JSON in {file_path}: {exc}")
+            continue
+        if not isinstance(parsed, dict) or not parsed:
+            errors.append(f"Expected non-empty JSON object in {file_path}")
+            continue
 
-# --- HK Markets ---
-upload_json "HSI" "hsi_data.json"
-upload_json "HANGSENG" "hsi_data.json"
-upload_json "HSTECH" "hstech_data.json"
+        value_str = json.dumps(parsed, ensure_ascii=False)
+        keys = [canonical, *entry.get("aliases", []), *entry.get("kv_aliases", [])]
+        for key in keys:
+            if key in seen_keys:
+                continue
+            seen_keys.add(key)
+            bulk_entries.append({"key": key, "value": value_str})
 
-# --- EU Markets ---
-upload_json "DAX40" "dax40_data.json"
-upload_json "DAX" "dax40_data.json"
-upload_json "FTSE100" "ftse100_data.json"
-upload_json "FTSE" "ftse100_data.json"
-upload_json "EUROSTOXX50" "eurostoxx50_data.json"
-upload_json "STOXX50" "eurostoxx50_data.json"
+if errors:
+    for err in errors:
+        print(f"ERROR: {err}", file=sys.stderr)
+    sys.exit(1)
+
+with open(bulk_path, "w", encoding="utf-8") as out:
+    json.dump(bulk_entries, out, ensure_ascii=False)
+
+print(f"Validated manifest and prepared {len(bulk_entries)} KV entries for bulk upload.")
+PY
+
+cd "$DATA_DIR"
+npx wrangler kv bulk put "$BULK_FILE" \
+  --namespace-id="$KV_NAMESPACE_ID" \
+  --remote

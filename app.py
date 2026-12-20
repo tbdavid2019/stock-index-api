@@ -1,141 +1,187 @@
-from fastapi import FastAPI, HTTPException
-from typing import Dict, Optional, List
+from fastapi import FastAPI, HTTPException, Query
+from pathlib import Path
+from typing import Dict, Tuple
 import json
+import logging
 import os
+import re
+
+logger = logging.getLogger(__name__)
+
+BASE_DIR = Path(__file__).resolve().parent
+DATA_DIR = Path(os.getenv("DATA_DIR", BASE_DIR / "data")).resolve()
+MANIFEST_PATH = BASE_DIR / "indices.json"
 
 app = FastAPI(
     title="Stock Index API",
-    description="提供全球市場（台股、美股、日股、港股、歐股）指數與全市場成分股查詢微服務"
+    description="提供全球市場（台股、美股、日股、港股、歐股）指數與全市場成分股查詢微服務",
 )
 
-# 數據目錄
-DATA_DIR = "data"
 
-# 市場與支援指數分類
-MARKET_INDICES = {
-    "TW": [
-        "0050", "0100", "0056", "00878", "00919", "00929", "00940",
-        "00713", "00850", "TPEX50", "TAIEX", "TPEX", "TW_ALL"
-    ],
-    "US": ["SP500", "NASDAQ100", "DOWJONES", "SOX"],
-    "JP": ["NIKKEI225"],
-    "HK": ["HSI", "HSTECH"],
-    "EU": ["DAX40", "FTSE100", "EUROSTOXX50"]
-}
+def _load_manifest() -> Tuple[Dict[str, list], Dict[str, Tuple[str, str, str]]]:
+    """從 indices.json 載入市場與指數別名映射（單一資料來源）"""
+    with open(MANIFEST_PATH, "r", encoding="utf-8") as f:
+        raw = json.load(f)
 
-# 指數別名與檔案映射 (市場, 檔名, 規範指數名)
-INDEX_FILE_MAPPING = {
-    # 台灣證券交易所與熱門指數
-    "0050": ("TW", "tw0050_data.json", "0050"),
-    "TW0050": ("TW", "tw0050_data.json", "0050"),
-    "0100": ("TW", "tw0100_data.json", "0100"),
-    "TW0100": ("TW", "tw0100_data.json", "0100"),
-    "0051": ("TW", "tw0100_data.json", "0100"),
-    "TW0051": ("TW", "tw0100_data.json", "0100"),
-    "0056": ("TW", "tw0056_data.json", "0056"),
-    "TW0056": ("TW", "tw0056_data.json", "0056"),
-    "00878": ("TW", "tw00878_data.json", "00878"),
-    "TW00878": ("TW", "tw00878_data.json", "00878"),
-    "00919": ("TW", "tw00919_data.json", "00919"),
-    "TW00919": ("TW", "tw00919_data.json", "00919"),
-    "00929": ("TW", "tw00929_data.json", "00929"),
-    "TW00929": ("TW", "tw00929_data.json", "00929"),
-    "00940": ("TW", "tw00940_data.json", "00940"),
-    "TW00940": ("TW", "tw00940_data.json", "00940"),
-    "00713": ("TW", "tw00713_data.json", "00713"),
-    "TW00713": ("TW", "tw00713_data.json", "00713"),
-    "00850": ("TW", "tw00850_data.json", "00850"),
-    "TW00850": ("TW", "tw00850_data.json", "00850"),
-    "TPEX50": ("TW", "tpex50_data.json", "TPEX50"),
-    "006201": ("TW", "tpex50_data.json", "TPEX50"),
-    "TAIEX": ("TW", "taiex_data.json", "TAIEX"),
-    "TWSE": ("TW", "taiex_data.json", "TAIEX"),
-    "TSE": ("TW", "taiex_data.json", "TAIEX"),
-    "TPEX": ("TW", "tpex_data.json", "TPEX"),
-    "OTC": ("TW", "tpex_data.json", "TPEX"),
-    "TW_ALL": ("TW", "twall_data.json", "TW_ALL"),
-    "TWALL": ("TW", "twall_data.json", "TW_ALL"),
-    "ALL_TW": ("TW", "twall_data.json", "TW_ALL"),
+    market_indices: Dict[str, list] = {}
+    file_mapping: Dict[str, Tuple[str, str, str]] = {}
 
-    # 美股四大主流指數
-    "SP500": ("US", "sp500_data.json", "SP500"),
-    "S&P500": ("US", "sp500_data.json", "SP500"),
-    "NASDAQ100": ("US", "nasdaq100_data.json", "NASDAQ100"),
-    "NDX": ("US", "nasdaq100_data.json", "NASDAQ100"),
-    "DOWJONES": ("US", "dowjones_data.json", "DOWJONES"),
-    "DJI": ("US", "dowjones_data.json", "DOWJONES"),
-    "SOX": ("US", "sox_data.json", "SOX"),
-    "PHLX": ("US", "sox_data.json", "SOX"),
-    "SOXX": ("US", "sox_data.json", "SOX"),
+    for market, entries in raw.get("markets", {}).items():
+        market_upper = market.upper()
+        market_indices[market_upper] = []
+        for entry in entries:
+            canonical = entry["canonical"].upper()
+            filename = entry["filename"]
+            market_indices[market_upper].append(canonical)
+            file_mapping[canonical] = (market_upper, filename, canonical)
+            for alias in entry.get("aliases", []):
+                file_mapping[alias.upper()] = (market_upper, filename, canonical)
 
-    # 日股日經 225
-    "NIKKEI225": ("JP", "nikkei225_data.json", "NIKKEI225"),
-    "N225": ("JP", "nikkei225_data.json", "NIKKEI225"),
-    "JP225": ("JP", "nikkei225_data.json", "NIKKEI225"),
+    return market_indices, file_mapping
 
-    # 港股恒生與恒生科技
-    "HSI": ("HK", "hsi_data.json", "HSI"),
-    "HANGSENG": ("HK", "hsi_data.json", "HSI"),
-    "HSTECH": ("HK", "hstech_data.json", "HSTECH"),
 
-    # 歐股德國、英國與泛歐
-    "DAX40": ("EU", "dax40_data.json", "DAX40"),
-    "DAX": ("EU", "dax40_data.json", "DAX40"),
-    "FTSE100": ("EU", "ftse100_data.json", "FTSE100"),
-    "FTSE": ("EU", "ftse100_data.json", "FTSE100"),
-    "UK100": ("EU", "ftse100_data.json", "FTSE100"),
-    "EUROSTOXX50": ("EU", "eurostoxx50_data.json", "EUROSTOXX50"),
-    "SX5E": ("EU", "eurostoxx50_data.json", "EUROSTOXX50"),
-    "STOXX50": ("EU", "eurostoxx50_data.json", "EUROSTOXX50")
-}
+MARKET_INDICES, INDEX_FILE_MAPPING = _load_manifest()
 
-def load_stock_data(file_name: str) -> Dict:
-    """載入股票數據（具備相容性備援搜尋）"""
+# 以檔案修改時間 (mtime_ns) 為鍵的記憶體快取，避免每次請求重複讀檔解析
+_DATA_CACHE: Dict[str, Tuple[int, Dict[str, str]]] = {}
+
+# 歐股常見交易所後綴
+_EU_SUFFIXES = (".DE", ".L", ".PA", ".AS", ".MI", ".MC", ".SW", ".VI", ".ST", ".CO", ".HE", ".OL", ".BR", ".LS", ".IR")
+_LEGACY_INDEX_RE = re.compile(r"^[a-z0-9_-]+$")
+
+
+def _resolve_safe_data_path(file_name: str) -> Path:
+    """確保檔案路徑嚴格位於 DATA_DIR 內，防止路徑遍歷"""
+    candidate = (DATA_DIR / file_name).resolve()
     try:
-        path = os.path.join(DATA_DIR, file_name)
-        if not os.path.exists(path):
-            # 支援舊版命名 stock_data_0050 -> fund_0050.json 或 tw0050_data.json
-            if "stock_data_" in file_name:
-                alt1 = file_name.replace("stock_data_", "fund_")
-                alt2 = file_name.replace("stock_data_", "tw") + "_data.json"
-                for alt in [alt1, alt2]:
-                    alt_path = os.path.join(DATA_DIR, alt)
-                    if os.path.exists(alt_path):
-                        path = alt_path
-                        break
-        with open(path, 'r', encoding='utf-8') as f:
-            return json.load(f)
+        candidate.relative_to(DATA_DIR)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Invalid data file path") from exc
+    return candidate
+
+
+def load_stock_data(file_name: str) -> Dict[str, str]:
+    """載入股票數據（含 mtime 快取、路徑安全檢查與壞檔保護）"""
+    path = _resolve_safe_data_path(file_name)
+    cache_key = str(path)
+
+    try:
+        stat = path.stat()
     except FileNotFoundError:
+        _DATA_CACHE.pop(cache_key, None)
         return {}
+    except OSError as exc:
+        logger.warning("Failed to stat %s: %s", path, exc)
+        return {}
+
+    cached = _DATA_CACHE.get(cache_key)
+    if cached is not None and cached[0] == stat.st_mtime_ns:
+        return cached[1]
+
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except (FileNotFoundError, json.JSONDecodeError, UnicodeDecodeError, OSError) as exc:
+        logger.warning("Failed to load JSON from %s: %s", path, exc)
+        return {}
+
+    if not isinstance(data, dict):
+        logger.warning("Expected JSON object in %s, got %s", path, type(data).__name__)
+        return {}
+
+    _DATA_CACHE[cache_key] = (stat.st_mtime_ns, data)
+    return data
+
+
+def _stock_code_candidates(market: str, code_raw: str, code_upper: str) -> list:
+    """產生指定市場的股票代號查詢候選清單"""
+    if market == "TW":
+        bare = code_upper.removesuffix(".TW").removesuffix(".TWO")
+        return [code_raw, code_upper, bare]
+
+    if market == "US":
+        candidates = [code_raw, code_upper]
+        if "." in code_upper:
+            candidates.append(code_upper.replace(".", "-"))
+        if "-" in code_upper:
+            candidates.append(code_upper.replace("-", "."))
+        return candidates
+
+    if market == "JP":
+        bare = code_upper.removesuffix(".T")
+        return [code_raw, code_upper, f"{bare}.T", bare]
+
+    if market == "HK":
+        bare = code_upper.removesuffix(".HK")
+        normalized = bare.lstrip("0").zfill(4) if bare.isdigit() else bare
+        return [code_raw, code_upper, f"{normalized}.HK", normalized, bare]
+
+    if market == "EU":
+        candidates = [code_raw, code_upper]
+        bare = code_upper
+        for suffix in _EU_SUFFIXES:
+            if code_upper.endswith(suffix):
+                bare = code_upper.removesuffix(suffix)
+                break
+        if bare != code_upper:
+            candidates.append(bare)
+        else:
+            candidates.extend(f"{bare}{suffix}" for suffix in _EU_SUFFIXES)
+        return candidates
+
+    return [code_raw, code_upper]
 
 
 @app.get("/")
-async def read_root():
+def read_root():
     """API 根路徑"""
     return {
         "message": "Welcome to Stock Index API (Global & Taiwan Equities Universe)",
         "supported_markets": list(MARKET_INDICES.keys()),
         "available_endpoints": [
+            "/health",
             "/indices",
             "/stocks/{index_name}",
             "/stock/{stock_code}",
             "/search/{company_name}",
-            "/market/{market}"
-        ]
+            "/market/{market}",
+        ],
+    }
+
+
+@app.get("/health")
+def health_check():
+    """健康檢查與資料檔可用性狀態"""
+    loaded = 0
+    missing = []
+    for market, indices in MARKET_INDICES.items():
+        for idx in indices:
+            _, filename, canonical = INDEX_FILE_MAPPING[idx]
+            if load_stock_data(filename):
+                loaded += 1
+            else:
+                missing.append(f"{market}:{canonical}")
+
+    status = "ok" if not missing else "degraded"
+    return {
+        "status": status,
+        "data_dir_exists": DATA_DIR.is_dir(),
+        "loaded_indices": loaded,
+        "missing_indices": missing,
     }
 
 
 @app.get("/indices")
-async def get_indices():
+def get_indices():
     """獲取所有市場可用的指數與大盤列表"""
     return {"indices": MARKET_INDICES}
 
 
 @app.get("/stocks/{index_name}")
-async def get_index_stocks(index_name: str):
+def get_index_stocks(index_name: str):
     """獲取指定指數或大盤的所有成分股"""
     index_clean = index_name.strip().upper()
-    
+
     if index_clean in INDEX_FILE_MAPPING:
         market, filename, canonical = INDEX_FILE_MAPPING[index_clean]
         data = load_stock_data(filename)
@@ -143,96 +189,46 @@ async def get_index_stocks(index_name: str):
             raise HTTPException(status_code=404, detail=f"Data for {index_name} not found")
         return {"market": market, "index": canonical, "stocks": data}
 
-    # 舊版命名相容相依性檢查
-    legacy_file = f"stock_data_{index_clean.lower()}.json"
-    legacy_path = os.path.join(DATA_DIR, legacy_file)
-    if os.path.exists(legacy_path):
+    # 嚴格驗證舊版命名相容查詢，防止路徑遍歷
+    legacy_slug = index_clean.lower()
+    if _LEGACY_INDEX_RE.fullmatch(legacy_slug):
+        legacy_file = f"stock_data_{legacy_slug}.json"
         data = load_stock_data(legacy_file)
-        return {"market": "TW", "index": index_clean, "stocks": data}
+        if data:
+            return {"market": "TW", "index": index_clean, "stocks": data}
 
     raise HTTPException(status_code=404, detail=f"Index '{index_name}' not found")
 
 
 @app.get("/stock/{stock_code}")
-async def get_stock_info(stock_code: str):
+def get_stock_info(stock_code: str):
     """根據股票代號查詢全球所屬市場與指數公司資訊"""
-    result = {}
     code_raw = stock_code.strip()
+    if not code_raw:
+        raise HTTPException(status_code=400, detail="Stock code must not be empty")
+
     code_upper = code_raw.upper()
+    result = {}
 
-    # 1. 檢查台股 (TW)
-    bare_tw = code_upper.replace(".TW", "").replace(".TWO", "")
-    for idx in MARKET_INDICES["TW"]:
-        _, filename, canonical = INDEX_FILE_MAPPING[idx]
-        data = load_stock_data(filename)
-        for c in [code_raw, code_upper, bare_tw]:
-            if c in data:
-                result["TW"] = {
-                    "index": canonical,
-                    "company": data[c]
-                }
-                break
-        if "TW" in result:
-            break
-
-    # 2. 檢查美股 (US)
-    for idx in MARKET_INDICES["US"]:
-        _, filename, canonical = INDEX_FILE_MAPPING[idx]
-        data = load_stock_data(filename)
-        for c in [code_raw, code_upper]:
-            if c in data:
-                result["US"] = {
-                    "index": canonical,
-                    "company": data[c]
-                }
-                break
-        if "US" in result:
-            break
-
-    # 3. 檢查日股 (JP)
-    bare_jp = code_upper.replace(".T", "")
-    for idx in MARKET_INDICES["JP"]:
-        _, filename, canonical = INDEX_FILE_MAPPING[idx]
-        data = load_stock_data(filename)
-        for c in [code_raw, code_upper, f"{bare_jp}.T", bare_jp]:
-            if c in data:
-                result["JP"] = {
-                    "index": canonical,
-                    "company": data[c]
-                }
-                break
-        if "JP" in result:
-            break
-
-    # 4. 檢查港股 (HK)
-    bare_hk = code_upper.replace(".HK", "")
-    padded_hk = bare_hk.zfill(4)
-    for idx in MARKET_INDICES["HK"]:
-        _, filename, canonical = INDEX_FILE_MAPPING[idx]
-        data = load_stock_data(filename)
-        for c in [code_raw, code_upper, f"{padded_hk}.HK", padded_hk, bare_hk]:
-            if c in data:
-                result["HK"] = {
-                    "index": canonical,
-                    "company": data[c]
-                }
-                break
-        if "HK" in result:
-            break
-
-    # 5. 檢查歐股 (EU)
-    for idx in MARKET_INDICES["EU"]:
-        _, filename, canonical = INDEX_FILE_MAPPING[idx]
-        data = load_stock_data(filename)
-        for c in [code_raw, code_upper]:
-            if c in data:
-                result["EU"] = {
-                    "index": canonical,
-                    "company": data[c]
-                }
-                break
-        if "EU" in result:
-            break
+    for market, indices in MARKET_INDICES.items():
+        candidates = _stock_code_candidates(market, code_raw, code_upper)
+        matched_indices = []
+        matched_company = None
+        for idx in indices:
+            _, filename, canonical = INDEX_FILE_MAPPING[idx]
+            data = load_stock_data(filename)
+            for candidate in candidates:
+                if candidate in data:
+                    matched_indices.append(canonical)
+                    if matched_company is None:
+                        matched_company = data[candidate]
+                    break
+        if matched_indices:
+            result[market] = {
+                "index": matched_indices[0],
+                "indices": matched_indices,
+                "company": matched_company,
+            }
 
     if not result:
         raise HTTPException(status_code=404, detail=f"Stock '{stock_code}' not found across all markets")
@@ -240,37 +236,54 @@ async def get_stock_info(stock_code: str):
 
 
 @app.get("/search/{company_name}")
-async def search_company(company_name: str):
+def search_company(
+    company_name: str,
+    limit: int = Query(default=500, ge=1, le=2000, description="跨市場最大回傳筆數"),
+):
     """根據公司名稱搜尋全球股票（跨市場模糊搜尋）"""
     query = company_name.lower().strip()
-    result = {m: {} for m in MARKET_INDICES.keys()}
+    if not query:
+        raise HTTPException(status_code=400, detail="Search query must not be empty")
+
+    result = {}
+    total_matches = 0
 
     for market, indices in MARKET_INDICES.items():
+        if total_matches >= limit:
+            break
+        market_hits = {}
         for idx in indices:
+            if total_matches >= limit:
+                break
             _, filename, canonical = INDEX_FILE_MAPPING[idx]
             data = load_stock_data(filename)
-            matches = {
-                code: name for code, name in data.items()
-                if query in name.lower() or query in code.lower()
-            }
+            matches = {}
+            for code, name in data.items():
+                if not isinstance(code, str) or not isinstance(name, str):
+                    continue
+                if query in name.lower() or query in code.lower():
+                    matches[code] = name
+                    total_matches += 1
+                    if total_matches >= limit:
+                        break
             if matches:
-                result[market][canonical] = matches
+                market_hits[canonical] = matches
+        if market_hits:
+            result[market] = market_hits
 
-    # 清理沒有結果的市場
-    result = {k: v for k, v in result.items() if v}
     if not result:
         raise HTTPException(status_code=404, detail=f"No matches found for '{company_name}'")
     return result
 
 
 @app.get("/market/{market}")
-async def get_market_stocks(market: str):
+def get_market_stocks(market: str):
     """獲取指定市場的所有指數與成分股數據"""
     market_upper = market.upper().strip()
     if market_upper not in MARKET_INDICES:
         raise HTTPException(
             status_code=404,
-            detail=f"Invalid market '{market}'. Supported markets: {list(MARKET_INDICES.keys())}"
+            detail=f"Invalid market '{market}'. Supported markets: {list(MARKET_INDICES.keys())}",
         )
 
     result = {}

@@ -1,4 +1,8 @@
 {
+  "private": true,
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "devDependencies": {
     "wrangler": "^4.154.0"
   }

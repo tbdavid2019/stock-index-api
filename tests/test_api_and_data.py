@@ -1,0 +1,203 @@
+import importlib.util
+import json
+from pathlib import Path
+import pytest
+from fastapi.testclient import TestClient
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+DATA_DIR = ROOT_DIR / "data"
+MANIFEST_PATH = ROOT_DIR / "indices.json"
+
+
+def _load_module(name: str, filename: str):
+    spec = importlib.util.spec_from_file_location(name, ROOT_DIR / filename)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+app_mod = _load_module("app_mod", "app.py")
+crawler_i18n = _load_module("crawler_i18n", "crawler-i18n.py")
+crawler_mops = _load_module("crawler_mops", "crawler-mops-individual.py")
+
+client = TestClient(app_mod.app)
+
+
+def test_manifest_files_are_valid_non_empty_dicts():
+    manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+    markets = manifest["markets"]
+    assert set(markets.keys()) == {"TW", "US", "JP", "HK", "EU"}
+
+    for market, entries in markets.items():
+        assert entries, f"Market {market} has no indices"
+        for entry in entries:
+            file_path = DATA_DIR / entry["filename"]
+            assert file_path.is_file(), f"Missing {file_path}"
+            data = json.loads(file_path.read_text(encoding="utf-8"))
+            assert isinstance(data, dict) and data, f"Invalid or empty {file_path}"
+            for code, name in data.items():
+                assert isinstance(code, str) and code.strip()
+                assert isinstance(name, str) and name.strip()
+
+
+def test_root_health_and_indices():
+    r_root = client.get("/")
+    assert r_root.status_code == 200
+    assert "/health" in r_root.json()["available_endpoints"]
+
+    r_health = client.get("/health")
+    assert r_health.status_code == 200
+    body = r_health.json()
+    assert body["status"] == "ok"
+    assert body["loaded_indices"] == 23
+    assert body["missing_indices"] == []
+
+    r_indices = client.get("/indices")
+    assert r_indices.status_code == 200
+    assert "TW" in r_indices.json()["indices"]
+
+
+@pytest.mark.parametrize(
+    "alias,expected_market,expected_canonical",
+    [
+        ("TW0050", "TW", "0050"),
+        ("TSE", "TW", "TAIEX"),
+        ("ALL_TW", "TW", "TW_ALL"),
+        ("S&P500", "US", "SP500"),
+        ("NDX", "US", "NASDAQ100"),
+        ("DJI", "US", "DOWJONES"),
+        ("SOXX", "US", "SOX"),
+        ("JP225", "JP", "NIKKEI225"),
+        ("HANGSENG", "HK", "HSI"),
+        ("UK100", "EU", "FTSE100"),
+        ("SX5E", "EU", "EUROSTOXX50"),
+    ],
+)
+def test_index_alias_resolution(alias, expected_market, expected_canonical):
+    r = client.get(f"/stocks/{alias}")
+    assert r.status_code == 200
+    payload = r.json()
+    assert payload["market"] == expected_market
+    assert payload["index"] == expected_canonical
+    assert len(payload["stocks"]) > 0
+
+
+def test_stock_info_normalization_and_multi_index():
+    r_tw = client.get("/stock/2330.TW")
+    assert r_tw.status_code == 200
+    assert "TW" in r_tw.json()
+    assert "TAIEX" in r_tw.json()["TW"]["indices"]
+    assert "TW_ALL" in r_tw.json()["TW"]["indices"]
+
+    r_hk = client.get("/stock/00700.HK")
+    assert r_hk.status_code == 200
+    assert "HK" in r_hk.json()
+
+    r_jp = client.get("/stock/8035")
+    assert r_jp.status_code == 200
+    assert "JP" in r_jp.json()
+
+    r_eu = client.get("/stock/SAP")
+    assert r_eu.status_code == 200
+    assert "EU" in r_eu.json()
+
+
+def test_search_validation_and_limit():
+    assert client.get("/search/%20%20").status_code == 400
+    r = client.get("/search/a?limit=5")
+    assert r.status_code == 200
+    total = sum(
+        len(stocks)
+        for market_data in r.json().values()
+        for stocks in market_data.values()
+    )
+    assert total <= 5
+
+
+def test_path_traversal_and_bad_index_rejected():
+    assert client.get("/stocks/..%2Fpackage").status_code == 404
+    assert client.get("/stocks/does_not_exist").status_code == 404
+
+
+def test_atomic_write_and_corrupt_cache_handling(tmp_path, monkeypatch):
+    monkeypatch.setattr(crawler_i18n, "DATA_DIR", tmp_path)
+    crawler_i18n.save_stock_data({"2330": "台積電"}, "test.json")
+    assert json.loads((tmp_path / "test.json").read_text(encoding="utf-8")) == {"2330": "台積電"}
+
+    (tmp_path / "corrupt.json").write_text("{bad json", encoding="utf-8")
+    assert crawler_i18n.load_cached_json("corrupt.json") == {}
+
+
+def test_mops_umbrella_fund_no_collision(tmp_path, monkeypatch):
+    monkeypatch.setattr(crawler_mops, "DATA_DIR", tmp_path)
+    html = """
+    <html><body>
+      <table><tr><td>元大台灣ETF傘型證券投資信託基金 公司代號： A00101</td></tr></table>
+      <table><tr><th>股票代號</th><th>股票名稱</th><th>持股比率</th></tr>
+             <tr><td>2330</td><td>台積電</td><td>10%</td></tr></table>
+      <table><tr><td>元大台灣ETF傘型證券投資信託基金 公司代號： A00102</td></tr></table>
+      <table><tr><th>股票代號</th><th>股票名稱</th><th>持股比率</th></tr>
+             <tr><td>2881</td><td>富邦金</td><td>12%</td></tr></table>
+      <table><tr><td>元大臺灣ESG永續ETF證券投資信託基金 公司代號： A00850</td></tr></table>
+      <table><tr><th>股票代號</th><th>股票名稱</th><th>持股比率</th></tr>
+             <tr><td>2454</td><td>聯發科</td><td>8%</td></tr></table>
+    </body></html>
+    """
+    sections = crawler_mops.parse_individual_funds(html)
+    assert len(sections) == 3
+    files = {s["file"] for s in sections}
+    assert len(files) == 3
+    assert "fund_00850.json" in files
+    for fname in files:
+        assert (tmp_path / fname).is_file()
+
+
+def test_six_new_scrapers_parse_html_and_json(monkeypatch):
+    class _FakeResp:
+        def __init__(self, text="", payload=None):
+            self.text = text
+            self._payload = payload
+            self.encoding = "iso-8859-1"
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return self._payload
+
+    # MoneyDJ ETF parser
+    moneydj_html = """
+    <table>
+      <tr><td><a href="/ETF/X/Basic/Basic0004.xdjhtm?etfid=2382.TW">廣達(2382.TW)</a></td></tr>
+      <tr><td><a href="/ETF/X/Basic/Basic0004.xdjhtm?etfid=2891.TW">中信金(2891.TW)</a></td></tr>
+    </table>
+    """
+    monkeypatch.setattr(crawler_i18n.SESSION, "get", lambda *a, **kw: _FakeResp(text=moneydj_html))
+    assert crawler_i18n.get_moneydj_etf_data("00878", "missing.json", {"1101": "台泥"}, min_count=2) == {
+        "2382": "廣達",
+        "2891": "中信金",
+    }
+
+    # TPEX50 OpenAPI parser
+    tpex_payload = [{"SecuritiesCompanyCode": f"{1000+i}", "CompanyName": f"公司{i}"} for i in range(50)]
+    monkeypatch.setattr(crawler_i18n.SESSION, "get", lambda *a, **kw: _FakeResp(payload=tpex_payload))
+    assert len(crawler_i18n.get_tpex50_data()) == 50
+
+    # SOX Wikipedia parser
+    sox_items = "".join(
+        f"<li>Company {i}, T{i:02d}</li>" for i in range(28)
+    ) + "<li>NVIDIA, NVDA</li><li>AMD, AMD</li>"
+    sox_html = f"<html><body><ul>{sox_items}</ul></body></html>"
+    monkeypatch.setattr(crawler_i18n.SESSION, "get", lambda *a, **kw: _FakeResp(text=sox_html))
+    sox = crawler_i18n.get_sox_data()
+    assert len(sox) == 30 and sox["NVDA"] == "NVIDIA"
+
+    # HSTECH Wikipedia parser
+    hs_items = "".join(
+        f"<li>{i:05d} 公司{i}</li>" for i in range(1, 29)
+    ) + "<li>00700 騰訊控股</li><li>09988 阿里巴巴</li>"
+    hs_html = f'<html><body><table class="multicol"><tr><td><ul>{hs_items}</ul></td></tr></table></body></html>'
+    monkeypatch.setattr(crawler_i18n.SESSION, "get", lambda *a, **kw: _FakeResp(text=hs_html))
+    hstech = crawler_i18n.get_hstech_data()
+    assert len(hstech) == 30 and hstech["0700.HK"] == "騰訊控股"
+

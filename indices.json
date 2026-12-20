@@ -1,0 +1,131 @@
+{
+  "markets": {
+    "TW": [
+      {
+        "canonical": "0050",
+        "filename": "tw0050_data.json",
+        "aliases": ["TW0050"]
+      },
+      {
+        "canonical": "0100",
+        "filename": "tw0100_data.json",
+        "aliases": ["TW0100", "0051", "TW0051"]
+      },
+      {
+        "canonical": "0056",
+        "filename": "tw0056_data.json",
+        "aliases": ["TW0056"]
+      },
+      {
+        "canonical": "00878",
+        "filename": "tw00878_data.json",
+        "aliases": ["TW00878"]
+      },
+      {
+        "canonical": "00919",
+        "filename": "tw00919_data.json",
+        "aliases": ["TW00919"]
+      },
+      {
+        "canonical": "00929",
+        "filename": "tw00929_data.json",
+        "aliases": ["TW00929"]
+      },
+      {
+        "canonical": "00940",
+        "filename": "tw00940_data.json",
+        "aliases": ["TW00940"]
+      },
+      {
+        "canonical": "00713",
+        "filename": "tw00713_data.json",
+        "aliases": ["TW00713"]
+      },
+      {
+        "canonical": "00850",
+        "filename": "tw00850_data.json",
+        "aliases": ["TW00850"]
+      },
+      {
+        "canonical": "TPEX50",
+        "filename": "tpex50_data.json",
+        "aliases": ["006201"]
+      },
+      {
+        "canonical": "TAIEX",
+        "filename": "taiex_data.json",
+        "aliases": ["TWSE", "TSE"]
+      },
+      {
+        "canonical": "TPEX",
+        "filename": "tpex_data.json",
+        "aliases": ["OTC"]
+      },
+      {
+        "canonical": "TW_ALL",
+        "filename": "twall_data.json",
+        "aliases": ["TWALL", "ALL_TW"]
+      }
+    ],
+    "US": [
+      {
+        "canonical": "SP500",
+        "filename": "sp500_data.json",
+        "aliases": ["S&P500"]
+      },
+      {
+        "canonical": "NASDAQ100",
+        "filename": "nasdaq100_data.json",
+        "aliases": ["NDX"],
+        "kv_aliases": ["nasdaq100"]
+      },
+      {
+        "canonical": "DOWJONES",
+        "filename": "dowjones_data.json",
+        "aliases": ["DJI"],
+        "kv_aliases": ["dowjones"]
+      },
+      {
+        "canonical": "SOX",
+        "filename": "sox_data.json",
+        "aliases": ["PHLX", "SOXX"]
+      }
+    ],
+    "JP": [
+      {
+        "canonical": "NIKKEI225",
+        "filename": "nikkei225_data.json",
+        "aliases": ["N225", "JP225"]
+      }
+    ],
+    "HK": [
+      {
+        "canonical": "HSI",
+        "filename": "hsi_data.json",
+        "aliases": ["HANGSENG"]
+      },
+      {
+        "canonical": "HSTECH",
+        "filename": "hstech_data.json",
+        "aliases": []
+      }
+    ],
+    "EU": [
+      {
+        "canonical": "DAX40",
+        "filename": "dax40_data.json",
+        "aliases": ["DAX"]
+      },
+      {
+        "canonical": "FTSE100",
+        "filename": "ftse100_data.json",
+        "aliases": ["FTSE", "UK100"]
+      },
+      {
+        "canonical": "EUROSTOXX50",
+        "filename": "eurostoxx50_data.json",
+        "aliases": ["SX5E", "STOXX50"]
+      }
+    ]
+  }
+}

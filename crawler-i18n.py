@@ -1,14 +1,66 @@
-import requests
-from bs4 import BeautifulSoup
 import json
+import logging
 import os
+from pathlib import Path
 import re
-import urllib.request
+import tempfile
+import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
+from bs4 import BeautifulSoup
 
-# 創建數據目錄
-DATA_DIR = "data"
-if not os.path.exists(DATA_DIR):
-    os.makedirs(DATA_DIR)
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(message)s",
+)
+logger = logging.getLogger(__name__)
+
+# 創建數據目錄（以專案根目錄為基準，可透過 DATA_DIR 環境變數覆寫）
+BASE_DIR = Path(__file__).resolve().parent
+DATA_DIR = Path(os.getenv("DATA_DIR", BASE_DIR / "data")).resolve()
+DATA_DIR.mkdir(parents=True, exist_ok=True)
+
+DEFAULT_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+    )
+}
+
+# Wikimedia 政策要求使用可識別的 User-Agent，避免回傳 HTTP 429
+WIKI_HEADERS = {
+    "User-Agent": "stock-index-api/1.3 (https://github.com/tbdavid2019/stock-index-api)"
+}
+
+EU_EXCHANGE_SUFFIXES = (
+    ".DE", ".PA", ".AS", ".MI", ".MC", ".SW", ".VI",
+    ".ST", ".CO", ".HE", ".OL", ".BR", ".LS", ".IR",
+)
+
+US_MIN_COUNTS = {
+    "sp500": 480,
+    "nasdaq100": 90,
+    "dowjones": 28,
+}
+
+
+def build_session() -> requests.Session:
+    """建立具備自動重試與退避機制的 HTTP Session"""
+    session = requests.Session()
+    retry = Retry(
+        total=3,
+        backoff_factor=1.0,
+        status_forcelist=[429, 500, 502, 503, 504],
+        allowed_methods=["GET"],
+    )
+    adapter = HTTPAdapter(max_retries=retry)
+    session.mount("https://", adapter)
+    session.mount("http://", adapter)
+    session.headers.update(DEFAULT_HEADERS)
+    return session
+
+
+SESSION = build_session()
 
 # 創新科技與太空先鋒股（Frontier Tickers）
 FRONTIER_US_STOCKS = {
@@ -211,333 +263,519 @@ FALLBACK_NIKKEI225 = {
 }
 
 
-def save_stock_data(data, filename):
-    """保存數據到文件"""
-    filepath = os.path.join(DATA_DIR, filename)
-    with open(filepath, 'w', encoding='utf-8') as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
-    print(f"✓ Saved {len(data)} items to {filepath}")
+def load_cached_json(filename: str) -> dict:
+    """安全讀取本地快取 JSON 檔案，損毀或格式錯誤時回傳空字典"""
+    filepath = DATA_DIR / filename
+    if not filepath.exists():
+        return {}
+    try:
+        with open(filepath, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if not isinstance(data, dict):
+            logger.warning("Cached file %s is not a JSON object", filepath)
+            return {}
+        return data
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+        logger.warning("Failed to read cached file %s: %s", filepath, exc)
+        return {}
 
 
-def get_twse_taiex_data():
+def save_stock_data(data: dict, filename: str) -> None:
+    """以原子寫入 (temp file + os.replace) 保存數據到 JSON 檔案"""
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    filepath = DATA_DIR / filename
+    fd, tmp_path = tempfile.mkstemp(prefix=f".{filename}.", suffix=".tmp", dir=DATA_DIR)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+        os.replace(tmp_path, filepath)
+    except Exception:
+        if os.path.exists(tmp_path):
+            os.unlink(tmp_path)
+        raise
+    logger.info("Saved %d items to %s", len(data), filepath)
+
+
+def _fetch_wiki_table(
+    name: str,
+    url: str,
+    cache_file: str,
+    required_headers: tuple,
+    min_count: int,
+    row_parser,
+) -> dict:
+    """通用 Wikipedia wikitable 抓取函式，失敗或筆數不足時降級讀取本地快取"""
+    logger.info("Fetching %s from %s", name, url)
+    parsed = {}
+    try:
+        response = SESSION.get(url, headers=WIKI_HEADERS, timeout=15)
+        response.raise_for_status()
+        soup = BeautifulSoup(response.text, "html.parser")
+        for table in soup.find_all("table", {"class": "wikitable"}):
+            headers_text = [th.get_text(strip=True) for th in table.find_all("th")]
+            if all(any(req in h for h in headers_text) for req in required_headers):
+                for row in table.find_all("tr")[1:]:
+                    tds = row.find_all("td")
+                    item = row_parser(tds)
+                    if item:
+                        sym, company = item
+                        parsed[sym] = company
+                if len(parsed) >= min_count:
+                    return parsed
+        logger.warning(
+            "%s scrape yielded only %d items (min=%d); falling back to cache",
+            name, len(parsed), min_count,
+        )
+    except Exception as exc:
+        logger.warning("%s scrape failed: %s; falling back to cache", name, exc)
+
+    cached = load_cached_json(cache_file)
+    if cached:
+        logger.warning("Using cached %s (%d items)", cache_file, len(cached))
+    return cached
+
+
+def get_twse_taiex_data() -> dict:
     """抓取台灣證交所官方 OpenAPI 上市公司清單 (TAIEX / TWSE)"""
     url = "https://openapi.twse.com.tw/v1/opendata/t187ap03_L"
-    print(f"Accessing TWSE OpenAPI: {url}")
+    logger.info("Fetching TAIEX from TWSE OpenAPI: %s", url)
     try:
-        req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
-        with urllib.request.urlopen(req, timeout=15) as r:
-            raw = json.loads(r.read().decode('utf-8'))
-        result = {
-            item['公司代號'].strip(): (item.get('公司簡稱') or item.get('公司名稱')).strip()
-            for item in raw if item.get('公司代號')
-        }
+        response = SESSION.get(url, timeout=15)
+        response.raise_for_status()
+        raw = response.json()
+        result = {}
+        for item in raw:
+            code = (item.get("公司代號") or "").strip()
+            name = (item.get("公司簡稱") or item.get("公司名稱") or "").strip()
+            if code and name:
+                result[code] = name
         if len(result) >= 900:
             return result
-    except Exception as e:
-        print(f"Warning: TWSE OpenAPI failed: {e}")
-    # 讀取本地快取
-    cached_path = os.path.join(DATA_DIR, "taiex_data.json")
-    if os.path.exists(cached_path):
-        with open(cached_path, 'r', encoding='utf-8') as f:
-            return json.load(f)
-    return {}
+        logger.warning("TWSE OpenAPI returned only %d items (min=900); using cache", len(result))
+    except Exception as exc:
+        logger.warning("TWSE OpenAPI failed: %s; using cache", exc)
+    return load_cached_json("taiex_data.json")
 
 
-def get_tpex_otc_data():
+def get_tpex_otc_data() -> dict:
     """抓取櫃買中心官方 OpenAPI 上櫃公司清單 (TPEX / OTC)"""
     url = "https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap03_O"
-    print(f"Accessing TPEx OpenAPI: {url}")
+    logger.info("Fetching TPEX from TPEx OpenAPI: %s", url)
     try:
-        req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
-        with urllib.request.urlopen(req, timeout=15) as r:
-            raw = json.loads(r.read().decode('utf-8'))
-        result = {
-            item['SecuritiesCompanyCode'].strip(): (item.get('CompanyAbbreviation') or item.get('CompanyName')).strip()
-            for item in raw if item.get('SecuritiesCompanyCode')
-        }
+        response = SESSION.get(url, timeout=15)
+        response.raise_for_status()
+        raw = response.json()
+        result = {}
+        for item in raw:
+            code = (item.get("SecuritiesCompanyCode") or "").strip()
+            name = (item.get("CompanyAbbreviation") or item.get("CompanyName") or "").strip()
+            if code and name:
+                result[code] = name
         if len(result) >= 700:
             return result
-    except Exception as e:
-        print(f"Warning: TPEx OpenAPI failed: {e}")
-    cached_path = os.path.join(DATA_DIR, "tpex_data.json")
-    if os.path.exists(cached_path):
-        with open(cached_path, 'r', encoding='utf-8') as f:
-            return json.load(f)
-    return {}
+        logger.warning("TPEx OpenAPI returned only %d items (min=700); using cache", len(result))
+    except Exception as exc:
+        logger.warning("TPEx OpenAPI failed: %s; using cache", exc)
+    return load_cached_json("tpex_data.json")
 
 
-def get_nikkei225_data():
+def get_nikkei225_data() -> dict:
     """抓取日經 225 指數成分股數據（含 Wikipedia 解析與內嵌完整備援）"""
     url = "https://en.wikipedia.org/wiki/Nikkei_225"
-    print(f"Accessing URL for nikkei225: {url}")
-    headers = {
-        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
-    }
+    logger.info("Fetching NIKKEI225 from %s", url)
     stock_dict = {}
     try:
-        response = requests.get(url, headers=headers, timeout=15)
+        response = SESSION.get(url, headers=WIKI_HEADERS, timeout=15)
         response.raise_for_status()
-        soup = BeautifulSoup(response.text, 'html.parser')
-        
-        for a in soup.find_all('a', href=re.compile(r'topSearchStr=([0-9A-Za-z]{4})')):
-            m = re.search(r'topSearchStr=([0-9A-Za-z]{4})', a['href'])
+        soup = BeautifulSoup(response.text, "html.parser")
+
+        for a in soup.find_all("a", href=re.compile(r"topSearchStr=([0-9A-Za-z]{4})")):
+            m = re.search(r"topSearchStr=([0-9A-Za-z]{4})", a["href"])
             if not m:
                 continue
             code = m.group(1)
-            li = a.find_parent('li')
+            li = a.find_parent("li")
             if li:
-                first_a = li.find('a')
-                name = first_a.get_text(strip=True) if first_a else ''
+                first_a = li.find("a")
+                name = first_a.get_text(strip=True) if first_a else ""
                 ticker = f"{code}.T"
                 if ticker and name:
                     stock_dict[ticker] = name
-        
-        if len(stock_dict) == 225:
+
+        if 220 <= len(stock_dict) <= 230:
             return stock_dict
-    except Exception as e:
-        print(f"Warning: Nikkei 225 scrape failed: {e}")
-    
+        logger.warning(
+            "Nikkei 225 scrape yielded %d items (expected 220-230); falling back to embedded list",
+            len(stock_dict),
+        )
+    except Exception as exc:
+        logger.warning("Nikkei 225 scrape failed: %s; falling back to embedded list", exc)
+
     return dict(FALLBACK_NIKKEI225)
 
 
-def get_hsi_data():
+def get_hsi_data() -> dict:
     """抓取香港恒生指數 (HSI) 成分股"""
-    url = "https://en.wikipedia.org/wiki/Hang_Seng_Index"
-    print(f"Accessing URL for HSI: {url}")
-    headers = {'User-Agent': 'Mozilla/5.0'}
-    hsi = {}
-    try:
-        r = requests.get(url, headers=headers, timeout=15)
-        r.raise_for_status()
-        soup = BeautifulSoup(r.text, 'html.parser')
-        for t in soup.find_all('table', {'class': 'wikitable'}):
-            headers_text = [th.text.strip() for th in t.find_all('th')]
-            if any('Ticker' in h for h in headers_text) and any('Name' in h for h in headers_text):
-                for row in t.find_all('tr')[1:]:
-                    tds = row.find_all('td')
-                    if len(tds) >= 2:
-                        m = re.search(r'(\d{1,5})', tds[0].text.strip())
-                        if m:
-                            code = f"{m.group(1).zfill(4)}.HK"
-                            hsi[code] = tds[1].text.strip()
-        if len(hsi) >= 70:
-            return hsi
-    except Exception as e:
-        print(f"Warning: HSI scrape failed: {e}")
-    
-    cached_path = os.path.join(DATA_DIR, "hsi_data.json")
-    if os.path.exists(cached_path):
-        with open(cached_path, 'r', encoding='utf-8') as f:
-            return json.load(f)
-    return {}
+    def _parse(tds):
+        if len(tds) < 2:
+            return None
+        cell_text = tds[0].get_text(strip=True)
+        m = re.match(r"^(?:SEHK:\s*)?(\d{1,5})\b", cell_text)
+        if not m:
+            m = re.search(r"\b(\d{1,5})\b", cell_text)
+        if not m:
+            return None
+        name = tds[1].get_text(strip=True)
+        if not name:
+            return None
+        return f"{m.group(1).lstrip('0').zfill(4)}.HK", name
+
+    return _fetch_wiki_table(
+        name="HSI",
+        url="https://en.wikipedia.org/wiki/Hang_Seng_Index",
+        cache_file="hsi_data.json",
+        required_headers=("Ticker", "Name"),
+        min_count=70,
+        row_parser=_parse,
+    )
 
 
-def get_dax40_data():
+def get_dax40_data() -> dict:
     """抓取德國法蘭克福 DAX 40 指數成分股"""
-    url = "https://en.wikipedia.org/wiki/DAX"
-    print(f"Accessing URL for DAX40: {url}")
-    headers = {'User-Agent': 'Mozilla/5.0'}
-    dax = {}
-    try:
-        r = requests.get(url, headers=headers, timeout=15)
-        r.raise_for_status()
-        soup = BeautifulSoup(r.text, 'html.parser')
-        for t in soup.find_all('table', {'class': 'wikitable'}):
-            headers_text = [th.text.strip() for th in t.find_all('th')]
-            if any('Ticker' in h for h in headers_text) and any('Company' in h for h in headers_text):
-                for row in t.find_all('tr')[1:]:
-                    tds = row.find_all('td')
-                    if len(tds) >= 3:
-                        ticker = tds[0].text.strip()
-                        comp = tds[2].text.strip()
-                        if ticker and comp:
-                            sym = ticker if '.' in ticker else f"{ticker}.DE"
-                            dax[sym] = comp
-        if len(dax) >= 38:
-            return dax
-    except Exception as e:
-        print(f"Warning: DAX40 scrape failed: {e}")
-    cached_path = os.path.join(DATA_DIR, "dax40_data.json")
-    if os.path.exists(cached_path):
-        with open(cached_path, 'r', encoding='utf-8') as f:
-            return json.load(f)
-    return {}
+    def _parse(tds):
+        if len(tds) < 3:
+            return None
+        ticker = tds[0].get_text(strip=True)
+        comp = tds[2].get_text(strip=True)
+        if not ticker or not comp:
+            return None
+        sym = ticker if ticker.endswith(EU_EXCHANGE_SUFFIXES) else f"{ticker}.DE"
+        return sym, comp
+
+    return _fetch_wiki_table(
+        name="DAX40",
+        url="https://en.wikipedia.org/wiki/DAX",
+        cache_file="dax40_data.json",
+        required_headers=("Ticker", "Company"),
+        min_count=38,
+        row_parser=_parse,
+    )
 
 
-def get_ftse100_data():
+def get_ftse100_data() -> dict:
     """抓取英國倫敦富時 100 指數成分股"""
-    url = "https://en.wikipedia.org/wiki/FTSE_100_Index"
-    print(f"Accessing URL for FTSE100: {url}")
-    headers = {'User-Agent': 'Mozilla/5.0'}
-    ftse = {}
-    try:
-        r = requests.get(url, headers=headers, timeout=15)
-        r.raise_for_status()
-        soup = BeautifulSoup(r.text, 'html.parser')
-        for t in soup.find_all('table', {'class': 'wikitable'}):
-            headers_text = [th.text.strip() for th in t.find_all('th')]
-            if any('Ticker' in h for h in headers_text) and any('Company' in h for h in headers_text):
-                for row in t.find_all('tr')[1:]:
-                    tds = row.find_all('td')
-                    if len(tds) >= 2:
-                        comp = tds[0].text.strip()
-                        ticker = tds[1].text.strip()
-                        if ticker and comp:
-                            sym = ticker if '.' in ticker else f"{ticker}.L"
-                            ftse[sym] = comp
-        if len(ftse) >= 95:
-            return ftse
-    except Exception as e:
-        print(f"Warning: FTSE100 scrape failed: {e}")
-    cached_path = os.path.join(DATA_DIR, "ftse100_data.json")
-    if os.path.exists(cached_path):
-        with open(cached_path, 'r', encoding='utf-8') as f:
-            return json.load(f)
-    return {}
+    def _parse(tds):
+        if len(tds) < 2:
+            return None
+        comp = tds[0].get_text(strip=True)
+        ticker = tds[1].get_text(strip=True)
+        if not ticker or not comp:
+            return None
+        sym = ticker if ticker.endswith(".L") else f"{ticker}.L"
+        return sym, comp
+
+    return _fetch_wiki_table(
+        name="FTSE100",
+        url="https://en.wikipedia.org/wiki/FTSE_100_Index",
+        cache_file="ftse100_data.json",
+        required_headers=("Ticker", "Company"),
+        min_count=95,
+        row_parser=_parse,
+    )
 
 
-def get_eurostoxx50_data():
+def get_eurostoxx50_data() -> dict:
     """抓取歐洲藍籌 50 指數成分股 (EURO STOXX 50)"""
-    url = "https://en.wikipedia.org/wiki/EURO_STOXX_50"
-    print(f"Accessing URL for EUROSTOXX50: {url}")
-    headers = {'User-Agent': 'Mozilla/5.0'}
-    stoxx = {}
-    try:
-        r = requests.get(url, headers=headers, timeout=15)
-        r.raise_for_status()
-        soup = BeautifulSoup(r.text, 'html.parser')
-        for t in soup.find_all('table', {'class': 'wikitable'}):
-            headers_text = [th.text.strip() for th in t.find_all('th')]
-            if any('Ticker' in h for h in headers_text) and any('Name' in h for h in headers_text):
-                for row in t.find_all('tr')[1:]:
-                    tds = row.find_all('td')
-                    if len(tds) >= 3:
-                        ticker = tds[0].text.strip()
-                        comp = tds[2].text.strip()
-                        if ticker and comp:
-                            stoxx[ticker] = comp
-        if len(stoxx) >= 48:
-            return stoxx
-    except Exception as e:
-        print(f"Warning: EUROSTOXX50 scrape failed: {e}")
-    cached_path = os.path.join(DATA_DIR, "eurostoxx50_data.json")
-    if os.path.exists(cached_path):
-        with open(cached_path, 'r', encoding='utf-8') as f:
-            return json.load(f)
-    return {}
+    def _parse(tds):
+        if len(tds) < 3:
+            return None
+        ticker = tds[0].get_text(strip=True)
+        comp = tds[2].get_text(strip=True)
+        if not ticker or not comp:
+            return None
+        return ticker, comp
+
+    return _fetch_wiki_table(
+        name="EUROSTOXX50",
+        url="https://en.wikipedia.org/wiki/EURO_STOXX_50",
+        cache_file="eurostoxx50_data.json",
+        required_headers=("Ticker", "Name"),
+        min_count=48,
+        row_parser=_parse,
+    )
 
 
-def get_us_slickcharts_data(index_key):
+def get_us_slickcharts_data(index_key: str) -> dict:
     """從 Slickcharts 抓取標普500、那斯達克100、道瓊30"""
     urls = {
-        'sp500': "https://www.slickcharts.com/sp500",
-        'nasdaq100': "https://www.slickcharts.com/nasdaq100",
-        'dowjones': "https://www.slickcharts.com/dowjones"
+        "sp500": "https://www.slickcharts.com/sp500",
+        "nasdaq100": "https://www.slickcharts.com/nasdaq100",
+        "dowjones": "https://www.slickcharts.com/dowjones",
     }
     if index_key not in urls:
-        return None
+        return {}
 
+    min_count = US_MIN_COUNTS[index_key]
     stock_dict = {}
     try:
         url = urls[index_key]
-        print(f"Accessing URL for {index_key}: {url}")
-        headers = {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-        }
-        response = requests.get(url, headers=headers, timeout=30)
+        logger.info("Fetching %s from %s", index_key.upper(), url)
+        response = SESSION.get(url, timeout=30)
         response.raise_for_status()
-        soup = BeautifulSoup(response.text, 'html.parser')
-        table = soup.find('table')
+        soup = BeautifulSoup(response.text, "html.parser")
+        table = soup.find("table")
         if table:
-            rows = table.find_all('tr')[1:]
-            for row in rows:
-                cols = row.find_all('td')
+            for row in table.find_all("tr")[1:]:
+                cols = row.find_all("td")
                 if len(cols) >= 3:
-                    company_name = cols[1].text.strip()
-                    symbol = cols[2].text.strip()
+                    company_name = cols[1].get_text(strip=True)
+                    symbol = cols[2].get_text(strip=True)
                     if symbol and company_name:
                         stock_dict[symbol] = company_name
 
-            if index_key == 'sp500':
+        if len(stock_dict) >= min_count:
+            if index_key == "sp500":
                 for sym, name in FRONTIER_US_STOCKS.items():
                     stock_dict.setdefault(sym, name)
-
             return stock_dict
-    except Exception as e:
-        print(f"Warning: Slickcharts {index_key} fetch error: {e}")
 
-    filepath = os.path.join(DATA_DIR, f"{index_key}_data.json")
-    if os.path.exists(filepath):
-        with open(filepath, 'r', encoding='utf-8') as f:
-            local_data = json.load(f)
-        if index_key == 'sp500':
+        logger.warning(
+            "Slickcharts %s yielded only %d items (min=%d); falling back to cache",
+            index_key.upper(), len(stock_dict), min_count,
+        )
+    except Exception as exc:
+        logger.warning("Slickcharts %s fetch error: %s; falling back to cache", index_key.upper(), exc)
+
+    local_data = load_cached_json(f"{index_key}_data.json")
+    if local_data:
+        logger.warning("Using cached %s_data.json (%d items)", index_key, len(local_data))
+        if index_key == "sp500":
             for sym, name in FRONTIER_US_STOCKS.items():
                 local_data.setdefault(sym, name)
-        return local_data
-    return None
+    return local_data
 
 
-def collect_all_indices():
+def get_moneydj_etf_data(etf_code: str, cache_file: str, fallback_dict: dict, min_count: int = 20) -> dict:
+    """從 MoneyDJ 抓取台股 ETF 成分股（失敗時降級至本地快取，最後才是內嵌備援）"""
+    url = f"https://www.moneydj.com/ETF/X/Basic/Basic0007B.xdjhtm?etfid={etf_code}.TW"
+    logger.info("Fetching %s from MoneyDJ: %s", etf_code, url)
+    stock_dict = {}
+    try:
+        response = SESSION.get(url, timeout=15)
+        response.raise_for_status()
+        response.encoding = "utf-8"
+        soup = BeautifulSoup(response.text, "html.parser")
+        for tr in soup.find_all("tr"):
+            a = tr.find("a", href=re.compile(r"etfid=|Basic0004|tstock", re.I))
+            if not a:
+                continue
+            href = a.get("href", "")
+            m = re.search(r"([0-9]{4,6}[A-Za-z]?)\.TW", href)
+            if not m or m.group(1).startswith("00"):
+                continue
+            code = m.group(1)
+            label = a.get_text(strip=True)
+            name = re.sub(r"\([^)]*\)$", "", label).strip()
+            if code and name:
+                stock_dict[code] = name
+        if len(stock_dict) >= min_count:
+            return stock_dict
+        logger.warning(
+            "MoneyDJ %s yielded only %d items (min=%d); falling back",
+            etf_code, len(stock_dict), min_count,
+        )
+    except Exception as exc:
+        logger.warning("MoneyDJ %s fetch failed: %s; falling back", etf_code, exc)
+
+    cached = load_cached_json(cache_file)
+    if len(cached) >= min_count:
+        logger.warning("Using cached %s (%d items)", cache_file, len(cached))
+        return cached
+    logger.warning("Using embedded fallback for %s (%d items)", etf_code, len(fallback_dict))
+    return dict(fallback_dict)
+
+
+def get_tpex50_data() -> dict:
+    """從櫃買中心官方 OpenAPI 抓取富櫃 50 指數成分股 (TPEX50)"""
+    url = "https://www.tpex.org.tw/openapi/v1/tpex50_constituents"
+    logger.info("Fetching TPEX50 from TPEx OpenAPI: %s", url)
+    try:
+        response = SESSION.get(url, timeout=15)
+        response.raise_for_status()
+        raw = response.json()
+        result = {}
+        for item in raw:
+            code = (item.get("SecuritiesCompanyCode") or "").strip()
+            name = (item.get("CompanyName") or "").strip()
+            if code and name:
+                result[code] = name
+        if len(result) >= 45:
+            return result
+        logger.warning("TPEX50 OpenAPI returned only %d items (min=45); falling back", len(result))
+    except Exception as exc:
+        logger.warning("TPEX50 OpenAPI failed: %s; falling back", exc)
+
+    cached = load_cached_json("tpex50_data.json")
+    if len(cached) >= 45:
+        logger.warning("Using cached tpex50_data.json (%d items)", len(cached))
+        return cached
+    logger.warning("Using embedded fallback for TPEX50 (%d items)", len(FALLBACK_TPEX50))
+    return dict(FALLBACK_TPEX50)
+
+
+def get_sox_data() -> dict:
+    """從 Wikipedia 抓取費城半導體指數成分股 (SOX)"""
+    url = "https://en.wikipedia.org/wiki/PHLX_Semiconductor_Sector"
+    logger.info("Fetching SOX from %s", url)
+    stock_dict = {}
+    try:
+        response = SESSION.get(url, headers=WIKI_HEADERS, timeout=15)
+        response.raise_for_status()
+        soup = BeautifulSoup(response.text, "html.parser")
+        for ul in soup.find_all("ul"):
+            txt = ul.get_text(" ", strip=True)
+            lis = ul.find_all("li")
+            if "NVDA" in txt and "AMD" in txt and len(lis) >= 25:
+                for li in lis:
+                    line = re.sub(r"\s*,\s*", ", ", li.get_text(" ", strip=True))
+                    line = re.sub(r"\s+", " ", line).strip()
+                    m = re.match(r"^(.+?),\s*([A-Z0-9.-]{1,6})$", line)
+                    if m:
+                        stock_dict[m.group(2)] = m.group(1).strip()
+                break
+        if 25 <= len(stock_dict) <= 35:
+            return stock_dict
+        logger.warning("SOX scrape yielded %d items (expected 25-35); falling back", len(stock_dict))
+    except Exception as exc:
+        logger.warning("SOX scrape failed: %s; falling back", exc)
+
+    cached = load_cached_json("sox_data.json")
+    if len(cached) >= 25:
+        logger.warning("Using cached sox_data.json (%d items)", len(cached))
+        return cached
+    logger.warning("Using embedded fallback for SOX (%d items)", len(FALLBACK_SOX))
+    return dict(FALLBACK_SOX)
+
+
+def get_hstech_data() -> dict:
+    """從中文維基百科抓取恒生科技指數成分股 (HSTECH)"""
+    url = "https://zh.wikipedia.org/wiki/%E6%81%92%E7%94%9F%E7%A7%91%E6%8A%80%E6%8C%87%E6%95%B8"
+    logger.info("Fetching HSTECH from %s", url)
+    stock_dict = {}
+    try:
+        response = SESSION.get(url, headers=WIKI_HEADERS, timeout=15)
+        response.raise_for_status()
+        soup = BeautifulSoup(response.text, "html.parser")
+        for tbl in soup.find_all("table", {"class": "multicol"}):
+            txt = tbl.get_text(" ", strip=True)
+            if "00700" in txt and "09988" in txt:
+                for li in tbl.find_all("li"):
+                    line = li.get_text(" ", strip=True)
+                    m = re.match(r"^(\d{4,5})\s+(.+)$", line)
+                    if m:
+                        code = f"{m.group(1).lstrip('0').zfill(4)}.HK"
+                        stock_dict[code] = m.group(2).strip()
+                if not stock_dict:
+                    for tr in tbl.find_all("tr"):
+                        for m in re.finditer(r"(\d{5})\s+([^\d|]+)", tr.get_text(" ", strip=True)):
+                            code = f"{m.group(1).lstrip('0').zfill(4)}.HK"
+                            stock_dict[code] = m.group(2).strip()
+                break
+        if 25 <= len(stock_dict) <= 35:
+            return stock_dict
+        logger.warning("HSTECH scrape yielded %d items (expected 25-35); falling back", len(stock_dict))
+    except Exception as exc:
+        logger.warning("HSTECH scrape failed: %s; falling back", exc)
+
+    cached = load_cached_json("hstech_data.json")
+    if len(cached) >= 25:
+        logger.warning("Using cached hstech_data.json (%d items)", len(cached))
+        return cached
+    logger.warning("Using embedded fallback for HSTECH (%d items)", len(FALLBACK_HSTECH))
+    return dict(FALLBACK_HSTECH)
+
+
+def collect_all_indices() -> dict:
     """收集全球與台灣所有指數與市場數據"""
     results = {}
 
     # 1. 台灣大盤全市場 (TWSE / TPEx / TW_ALL)
     taiex = get_twse_taiex_data()
-    if taiex:
+    if len(taiex) >= 900:
         save_stock_data(taiex, "taiex_data.json")
         results["TAIEX"] = len(taiex)
+    else:
+        logger.warning("Skipping TAIEX update (count=%d)", len(taiex))
 
     tpex = get_tpex_otc_data()
-    if tpex:
+    if len(tpex) >= 700:
         save_stock_data(tpex, "tpex_data.json")
         results["TPEX"] = len(tpex)
+    else:
+        logger.warning("Skipping TPEX update (count=%d)", len(tpex))
 
-    if taiex or tpex:
+    # 必須同時具備上市與上櫃完整清單才覆寫 TW_ALL，避免半邊市場覆蓋
+    if len(taiex) >= 900 and len(tpex) >= 700:
         twall = {**taiex, **tpex}
         save_stock_data(twall, "twall_data.json")
         results["TW_ALL"] = len(twall)
+    else:
+        logger.warning("Skipping TW_ALL update because TAIEX or TPEX data is incomplete")
 
-    # 2. 台灣熱門指數與 ETF
-    tw_sources = [
-        ("tw0050_data.json", "fund_0050.json", None),
-        ("tw0100_data.json", "fund_0100.json", None),
-        ("tw0056_data.json", "fund_台灣高股息.json", None),
-        ("tw00713_data.json", "fund_台灣高股息低波動ETF.json", None),
-        ("tw00850_data.json", "fund_臺灣ESG永續ETF.json", None),
-        ("tw00940_data.json", "fund_臺灣價值高息ETF.json", None),
-        ("tw00878_data.json", None, FALLBACK_TW00878),
-        ("tw00919_data.json", None, FALLBACK_TW00919),
-        ("tw00929_data.json", None, FALLBACK_TW00929),
-        ("tpex50_data.json", None, FALLBACK_TPEX50),
+    # 2. 台灣熱門指數與 ETF（MOPS 代號檔；00878/00919/00929/TPEX50 改為即時線上爬蟲）
+    tw_mops_sources = [
+        ("0050", "tw0050_data.json", ("fund_0050.json",)),
+        ("0100", "tw0100_data.json", ("fund_0100.json",)),
+        ("0056", "tw0056_data.json", ("fund_0056.json", "fund_台灣高股息.json")),
+        ("00713", "tw00713_data.json", ("fund_00713.json", "fund_台灣高股息低波動ETF.json")),
+        ("00850", "tw00850_data.json", ("fund_00850.json", "fund_臺灣ESG永續ETF.json")),
+        ("00940", "tw00940_data.json", ("fund_00940.json", "fund_臺灣價值高息ETF.json")),
     ]
-    for target_file, src_fund, fallback_dict in tw_sources:
-        data = None
-        if src_fund:
-            src_path = os.path.join(DATA_DIR, src_fund)
-            if os.path.exists(src_path):
-                with open(src_path, 'r', encoding='utf-8') as f:
-                    data = json.load(f)
-        if not data and fallback_dict:
-            data = dict(fallback_dict)
-        if data:
-            save_stock_data(data, target_file)
-            key_name = target_file.replace("_data.json", "").upper()
-            results[key_name] = len(data)
+    for canonical, target_file, src_candidates in tw_mops_sources:
+        data = {}
+        for src_fund in src_candidates:
+            data = load_cached_json(src_fund)
+            if data:
+                break
+        if not data:
+            logger.warning("No MOPS source file found for %s (checked %s)", canonical, src_candidates)
+            continue
+        save_stock_data(data, target_file)
+        results[canonical] = len(data)
+
+    for canonical, target_file, fallback_dict, min_count in (
+        ("00878", "tw00878_data.json", FALLBACK_TW00878, 25),
+        ("00919", "tw00919_data.json", FALLBACK_TW00919, 25),
+        ("00929", "tw00929_data.json", FALLBACK_TW00929, 30),
+    ):
+        etf_data = get_moneydj_etf_data(canonical, target_file, fallback_dict, min_count=min_count)
+        if etf_data:
+            save_stock_data(etf_data, target_file)
+            results[canonical] = len(etf_data)
+
+    tpex50_data = get_tpex50_data()
+    if tpex50_data:
+        save_stock_data(tpex50_data, "tpex50_data.json")
+        results["TPEX50"] = len(tpex50_data)
 
     # 3. 美股 (SP500, NASDAQ100, DOWJONES, SOX)
-    for k in ['sp500', 'nasdaq100', 'dowjones']:
+    for k in ("sp500", "nasdaq100", "dowjones"):
         us_data = get_us_slickcharts_data(k)
         if us_data:
             save_stock_data(us_data, f"{k}_data.json")
             results[k.upper()] = len(us_data)
 
-    save_stock_data(FALLBACK_SOX, "sox_data.json")
-    results["SOX"] = len(FALLBACK_SOX)
+    sox_data = get_sox_data()
+    if sox_data:
+        save_stock_data(sox_data, "sox_data.json")
+        results["SOX"] = len(sox_data)
 
     # 4. 日股 (NIKKEI225)
     jp_data = get_nikkei225_data()
-    save_stock_data(jp_data, "nikkei225_data.json")
-    results["NIKKEI225"] = len(jp_data)
+    if jp_data:
+        save_stock_data(jp_data, "nikkei225_data.json")
+        results["NIKKEI225"] = len(jp_data)
 
     # 5. 港股 (HSI, HSTECH)
     hsi_data = get_hsi_data()
@@ -545,31 +783,28 @@ def collect_all_indices():
         save_stock_data(hsi_data, "hsi_data.json")
         results["HSI"] = len(hsi_data)
 
-    save_stock_data(FALLBACK_HSTECH, "hstech_data.json")
-    results["HSTECH"] = len(FALLBACK_HSTECH)
+    hstech_data = get_hstech_data()
+    if hstech_data:
+        save_stock_data(hstech_data, "hstech_data.json")
+        results["HSTECH"] = len(hstech_data)
 
     # 6. 歐股 (DAX40, FTSE100, EUROSTOXX50)
-    dax_data = get_dax40_data()
-    if dax_data:
-        save_stock_data(dax_data, "dax40_data.json")
-        results["DAX40"] = len(dax_data)
-
-    ftse_data = get_ftse100_data()
-    if ftse_data:
-        save_stock_data(ftse_data, "ftse100_data.json")
-        results["FTSE100"] = len(ftse_data)
-
-    stoxx_data = get_eurostoxx50_data()
-    if stoxx_data:
-        save_stock_data(stoxx_data, "eurostoxx50_data.json")
-        results["EUROSTOXX50"] = len(stoxx_data)
+    for canonical, fn, fetcher in (
+        ("DAX40", "dax40_data.json", get_dax40_data),
+        ("FTSE100", "ftse100_data.json", get_ftse100_data),
+        ("EUROSTOXX50", "eurostoxx50_data.json", get_eurostoxx50_data),
+    ):
+        eu_data = fetcher()
+        if eu_data:
+            save_stock_data(eu_data, fn)
+            results[canonical] = len(eu_data)
 
     return results
 
 
 if __name__ == "__main__":
-    print("Starting data collection for all global & Taiwan indices...")
-    results = collect_all_indices()
-    print("\nCollection Summary:")
-    for index_name, count in sorted(results.items()):
-        print(f"  • {index_name:<14}: {count:>5} constituents")
+    logger.info("Starting data collection for all global & Taiwan indices...")
+    summary = collect_all_indices()
+    logger.info("Collection Summary:")
+    for index_name, count in sorted(summary.items()):
+        logger.info("  • %-14s: %5d constituents", index_name, count)
