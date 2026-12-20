@@ -13,17 +13,19 @@
   - **`TAIEX` / `TWSE` / `TSE`**：台灣證券交易所全體上市企業（目前 1,102 檔，取自 TWSE 官方 OpenAPI）。
   - **`TPEX` / `OTC`**：證券櫃檯買賣中心全體上櫃企業（目前 903 檔，取自 TPEx 官方 OpenAPI）。
   - **`TW_ALL` / `TWALL` / `ALL_TW`**：全體上市與上櫃股票總集（目前 2,005 檔），僅在 `TAIEX` 與 `TPEX` 皆通過筆數門檻時更新。
-- **核心與高息旗艦 ETF / 指數**：
-  - **`0050` / `TW0050`**：元大台灣卓越 50（50 檔，MOPS 抓取）
-  - **`0100` / `TW0100` / `0051` / `TW0051`**：元大台灣中型 100（100 檔，MOPS 抓取）
-  - **`0056` / `TW0056`**：元大高股息 / 臺灣高股息指數（50 檔，MOPS 抓取）
-  - **`00878` / `TW00878`**：國泰永續高股息（MoneyDJ 即時抓取）
-  - **`00919` / `TW00919`**：群益台灣精選高息（MoneyDJ 即時抓取）
-  - **`00929` / `TW00929`**：復華台灣科技優息（MoneyDJ 即時抓取）
-  - **`00940` / `TW00940`**：元大臺灣價值高息（50 檔，MOPS 抓取）
-  - **`00713` / `TW00713`**：元大台灣高息低波（50 檔，MOPS 抓取）
-  - **`00850` / `TW00850`**：元大臺灣 ESG 永續（110 檔，MOPS 抓取）
-  - **`TPEX50` / `006201`**：櫃買富櫃 50 指數（50 檔，TPEx 官方 OpenAPI 即時抓取）
+- **核心與全體 MOPS 台股 ETF / 指數（62 檔）**：
+  - **`0050` / `TW0050`**：元大台灣卓越 50（MOPS 抓取）
+  - **`0100` / `TW0100` / `0051` / `TW0051`**：元大台灣中型 100（MOPS 抓取）
+  - **`0056` / `TW0056`**：元大高股息（MOPS 抓取）
+  - **`00878` / `TW00878`**：國泰永續高股息（MoneyDJ 每日抓取，失敗降級至 MOPS `fund_00878.json`）
+  - **`00919` / `TW00919`**：群益台灣精選高息（MoneyDJ 每日抓取，失敗降級至 MOPS `fund_00919.json`）
+  - **`00929` / `TW00929`**：復華台灣科技優息（MoneyDJ 每日抓取，失敗降級至 MOPS `fund_00929.json`）
+  - **`00940` / `TW00940`**：元大臺灣價值高息（MOPS 抓取）
+  - **`00713` / `TW00713`**：元大台灣高息低波（MOPS 抓取）
+  - **`00850` / `TW00850`**：元大臺灣 ESG 永續（MOPS 抓取）
+  - **`TPEX50` / `006201`**：櫃買富櫃 50 指數（TPEx 官方 OpenAPI 即時抓取）
+  - **另已完整納管其餘 52 檔 MOPS 季報台股 ETF（支援 `<code>` 與 `TW<code>` 查詢，完整清單見 [indices.json](indices.json)）**：
+    `0052`, `0053`, `0055`, `0057`, `006203`, `006204`, `006208`, `00690`, `00692`, `00701`, `00728`, `00730`, `00731`, `00733`, `00881`, `00891`, `00892`, `00894`, `00896`, `00900`, `00901`, `00904`, `00905`, `00907`, `00912`, `00913`, `00915`, `00918`, `00921`, `00922`, `00923`, `00927`, `00930`, `00932`, `00934`, `00935`, `00936`, `00938`, `00939`, `00943`, `00944`, `00946`, `00947`, `00952`, `00961`, `00962`, `009802`, `009803`, `009804`, `009808`, `009809`, `009816`。
 
 ### 2. 🇺🇸 美國市場 (`US`)
 - **`SP500` / `S&P500`**：標普 500 指數（目前 510 檔，取自 Slickcharts；另附加前沿科技與太空概念股 `SPCX`, `DXYZ`, `ASTS`, `RKLB`, `CRWV`, `FN`, `CLS`）。
@@ -57,7 +59,7 @@ pip install -r requirements.txt
 python3 crawler-mops-individual.py   # 先更新 MOPS 基金持股（data/fund_*.json）
 python3 crawler-i18n.py              # 更新全球市場與標準化指數 JSON
 ```
-執行後會在 `data/` 目錄以原子寫入生成 23 個標準化 JSON 字典（詳見 `indices.json`）。可透過 `DATA_DIR` 環境變數覆寫資料目錄位置。
+執行後會在 `data/` 目錄以原子寫入生成 75 個標準化 JSON 字典（詳見 `indices.json`）與 61 檔 MOPS 基金檔 `data/fund_<code>.json`。可透過 `DATA_DIR` 環境變數覆寫資料目錄位置。
 
 ### 啟動 FastAPI 服務
 ```bash
@@ -82,7 +84,7 @@ pytest -q
 
 ## Cloudflare Workers KV 邊緣發布
 
-執行 `upload2KV.sh` 會先依序執行爬蟲，再依 `indices.json` 驗證所有 23 個 JSON 檔並以 **`wrangler kv bulk put`** 批次發布至 Cloudflare Workers KV：
+執行 `upload2KV.sh` 會先依序執行爬蟲，再依 `indices.json` 驗證所有 75 個 JSON 檔並以 **`wrangler kv bulk put`** 批次發布至 Cloudflare Workers KV：
 ```bash
 export CLOUDFLARE_ACCOUNT_ID=your_account_id
 export CLOUDFLARE_KV_NAMESPACE_ID=your_namespace_id
@@ -93,10 +95,11 @@ GitHub Actions（[.github/workflows/update-data.yml](.github/workflows/update-da
 
 ## 資料來源與備援說明
 1. **零金鑰外洩**：所有 Cloudflare Token、Account ID 與 Namespace ID 均透過環境變數注入，禁止硬編碼。
-2. **實際備援層級（23 個指數已全數接上線上爬蟲 / OpenAPI）**：
+2. **實際備援層級（75 個指數已全數接上線上爬蟲 / OpenAPI）**：
    - **即時抓取 + 本地快取備援**：`TAIEX`, `TPEX`, `SP500`, `NASDAQ100`, `DOWJONES`, `HSI`, `DAX40`, `FTSE100`, `EUROSTOXX50`（抓取失敗或低於筆數門檻時記錄 warning 並保留本地快取）。
-   - **即時抓取 + 本地快取 + 內嵌備援**：`TPEX50`（TPEx OpenAPI）、`00878` / `00919` / `00929`（MoneyDJ）、`SOX` / `HSTECH` / `NIKKEI225`（Wikipedia，皆使用符合 Wikimedia 政策之 `WIKI_HEADERS` 避免 HTTP 429）。
-   - **MOPS 季報抓取**：`0050`, `0100`, `0056`, `00713`, `00850`, `00940`（`crawler-mops-individual.py` 失敗時回傳非零退出碼）。
+   - **即時抓取 + MOPS 季報 / 本地快取 / 內嵌備援**：`00878`, `00919`, `00929`（MoneyDJ 每日抓取，失敗自動降級至 `fund_<code>.json` → 本地快取 → 內嵌備援）；`TPEX50`（TPEx OpenAPI）、`SOX` / `HSTECH` / `NIKKEI225`（Wikipedia，使用 `WIKI_HEADERS` 避免 HTTP 429）。
+   - **MOPS 季報全量抓取（61 檔台股 ETF）**：透過單次 `ajax_t78sb04`（`type=05`）解析元大、富邦、國泰、中信、群益、兆豐、永豐、凱基、台新、復華、富蘭克林華美、野村、第一金、大華銀、統一、玉山、聯邦、華南永昌等全部 61 檔 ETF；`upload2KV.sh` 若遇 MOPS 維護會發出 `::warning::` 並續跑全球指數更新。
+   - **註**：`t78sb35_new` 選單中的 `type=01..04`（每日淨資產、每週產業比例、每月前五大、淨值比較表）並不在 `ajax_t78sb04` 端點處理。
 3. **已知待確認事項**：
    - `SP500` 目前會附加 `FRONTIER_US_STOCKS`（7 檔前沿科技股），若需純標普 500 成分股請留意差異。
    - `data/all_stock_data.json` 與 `elder/` 為舊版歷史檔案，未由現行 API 或排程使用。

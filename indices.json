@@ -4,105 +4,575 @@
       {
         "canonical": "0050",
         "filename": "tw0050_data.json",
-        "aliases": ["TW0050"]
+        "aliases": [
+          "TW0050"
+        ],
+        "mops_file": "fund_0050.json"
       },
       {
         "canonical": "0100",
         "filename": "tw0100_data.json",
-        "aliases": ["TW0100", "0051", "TW0051"]
+        "aliases": [
+          "TW0100",
+          "0051",
+          "TW0051"
+        ],
+        "mops_file": "fund_0100.json"
       },
       {
         "canonical": "0056",
         "filename": "tw0056_data.json",
-        "aliases": ["TW0056"]
+        "aliases": [
+          "TW0056"
+        ],
+        "mops_file": "fund_0056.json"
       },
       {
         "canonical": "00878",
         "filename": "tw00878_data.json",
-        "aliases": ["TW00878"]
+        "aliases": [
+          "TW00878"
+        ]
       },
       {
         "canonical": "00919",
         "filename": "tw00919_data.json",
-        "aliases": ["TW00919"]
+        "aliases": [
+          "TW00919"
+        ]
       },
       {
         "canonical": "00929",
         "filename": "tw00929_data.json",
-        "aliases": ["TW00929"]
+        "aliases": [
+          "TW00929"
+        ]
       },
       {
         "canonical": "00940",
         "filename": "tw00940_data.json",
-        "aliases": ["TW00940"]
+        "aliases": [
+          "TW00940"
+        ],
+        "mops_file": "fund_00940.json"
       },
       {
         "canonical": "00713",
         "filename": "tw00713_data.json",
-        "aliases": ["TW00713"]
+        "aliases": [
+          "TW00713"
+        ],
+        "mops_file": "fund_00713.json"
       },
       {
         "canonical": "00850",
         "filename": "tw00850_data.json",
-        "aliases": ["TW00850"]
+        "aliases": [
+          "TW00850"
+        ],
+        "mops_file": "fund_00850.json"
       },
       {
         "canonical": "TPEX50",
         "filename": "tpex50_data.json",
-        "aliases": ["006201"]
+        "aliases": [
+          "006201"
+        ]
+      },
+      {
+        "canonical": "0052",
+        "filename": "tw0052_data.json",
+        "aliases": [
+          "TW0052"
+        ],
+        "mops_file": "fund_0052.json"
+      },
+      {
+        "canonical": "0053",
+        "filename": "tw0053_data.json",
+        "aliases": [
+          "TW0053"
+        ],
+        "mops_file": "fund_0053.json"
+      },
+      {
+        "canonical": "0055",
+        "filename": "tw0055_data.json",
+        "aliases": [
+          "TW0055"
+        ],
+        "mops_file": "fund_0055.json"
+      },
+      {
+        "canonical": "0057",
+        "filename": "tw0057_data.json",
+        "aliases": [
+          "TW0057"
+        ],
+        "mops_file": "fund_0057.json"
+      },
+      {
+        "canonical": "006203",
+        "filename": "tw006203_data.json",
+        "aliases": [
+          "TW006203"
+        ],
+        "mops_file": "fund_006203.json"
+      },
+      {
+        "canonical": "006204",
+        "filename": "tw006204_data.json",
+        "aliases": [
+          "TW006204"
+        ],
+        "mops_file": "fund_006204.json"
+      },
+      {
+        "canonical": "006208",
+        "filename": "tw006208_data.json",
+        "aliases": [
+          "TW006208"
+        ],
+        "mops_file": "fund_006208.json"
+      },
+      {
+        "canonical": "00690",
+        "filename": "tw00690_data.json",
+        "aliases": [
+          "TW00690"
+        ],
+        "mops_file": "fund_00690.json"
+      },
+      {
+        "canonical": "00692",
+        "filename": "tw00692_data.json",
+        "aliases": [
+          "TW00692"
+        ],
+        "mops_file": "fund_00692.json"
+      },
+      {
+        "canonical": "00701",
+        "filename": "tw00701_data.json",
+        "aliases": [
+          "TW00701"
+        ],
+        "mops_file": "fund_00701.json"
+      },
+      {
+        "canonical": "00728",
+        "filename": "tw00728_data.json",
+        "aliases": [
+          "TW00728"
+        ],
+        "mops_file": "fund_00728.json"
+      },
+      {
+        "canonical": "00730",
+        "filename": "tw00730_data.json",
+        "aliases": [
+          "TW00730"
+        ],
+        "mops_file": "fund_00730.json"
+      },
+      {
+        "canonical": "00731",
+        "filename": "tw00731_data.json",
+        "aliases": [
+          "TW00731"
+        ],
+        "mops_file": "fund_00731.json"
+      },
+      {
+        "canonical": "00733",
+        "filename": "tw00733_data.json",
+        "aliases": [
+          "TW00733"
+        ],
+        "mops_file": "fund_00733.json"
+      },
+      {
+        "canonical": "00881",
+        "filename": "tw00881_data.json",
+        "aliases": [
+          "TW00881"
+        ],
+        "mops_file": "fund_00881.json"
+      },
+      {
+        "canonical": "00891",
+        "filename": "tw00891_data.json",
+        "aliases": [
+          "TW00891"
+        ],
+        "mops_file": "fund_00891.json"
+      },
+      {
+        "canonical": "00892",
+        "filename": "tw00892_data.json",
+        "aliases": [
+          "TW00892"
+        ],
+        "mops_file": "fund_00892.json"
+      },
+      {
+        "canonical": "00894",
+        "filename": "tw00894_data.json",
+        "aliases": [
+          "TW00894"
+        ],
+        "mops_file": "fund_00894.json"
+      },
+      {
+        "canonical": "00896",
+        "filename": "tw00896_data.json",
+        "aliases": [
+          "TW00896"
+        ],
+        "mops_file": "fund_00896.json"
+      },
+      {
+        "canonical": "00900",
+        "filename": "tw00900_data.json",
+        "aliases": [
+          "TW00900"
+        ],
+        "mops_file": "fund_00900.json"
+      },
+      {
+        "canonical": "00901",
+        "filename": "tw00901_data.json",
+        "aliases": [
+          "TW00901"
+        ],
+        "mops_file": "fund_00901.json"
+      },
+      {
+        "canonical": "00904",
+        "filename": "tw00904_data.json",
+        "aliases": [
+          "TW00904"
+        ],
+        "mops_file": "fund_00904.json"
+      },
+      {
+        "canonical": "00905",
+        "filename": "tw00905_data.json",
+        "aliases": [
+          "TW00905"
+        ],
+        "mops_file": "fund_00905.json"
+      },
+      {
+        "canonical": "00907",
+        "filename": "tw00907_data.json",
+        "aliases": [
+          "TW00907"
+        ],
+        "mops_file": "fund_00907.json"
+      },
+      {
+        "canonical": "00912",
+        "filename": "tw00912_data.json",
+        "aliases": [
+          "TW00912"
+        ],
+        "mops_file": "fund_00912.json"
+      },
+      {
+        "canonical": "00913",
+        "filename": "tw00913_data.json",
+        "aliases": [
+          "TW00913"
+        ],
+        "mops_file": "fund_00913.json"
+      },
+      {
+        "canonical": "00915",
+        "filename": "tw00915_data.json",
+        "aliases": [
+          "TW00915"
+        ],
+        "mops_file": "fund_00915.json"
+      },
+      {
+        "canonical": "00918",
+        "filename": "tw00918_data.json",
+        "aliases": [
+          "TW00918"
+        ],
+        "mops_file": "fund_00918.json"
+      },
+      {
+        "canonical": "00921",
+        "filename": "tw00921_data.json",
+        "aliases": [
+          "TW00921"
+        ],
+        "mops_file": "fund_00921.json"
+      },
+      {
+        "canonical": "00922",
+        "filename": "tw00922_data.json",
+        "aliases": [
+          "TW00922"
+        ],
+        "mops_file": "fund_00922.json"
+      },
+      {
+        "canonical": "00923",
+        "filename": "tw00923_data.json",
+        "aliases": [
+          "TW00923"
+        ],
+        "mops_file": "fund_00923.json"
+      },
+      {
+        "canonical": "00927",
+        "filename": "tw00927_data.json",
+        "aliases": [
+          "TW00927"
+        ],
+        "mops_file": "fund_00927.json"
+      },
+      {
+        "canonical": "00930",
+        "filename": "tw00930_data.json",
+        "aliases": [
+          "TW00930"
+        ],
+        "mops_file": "fund_00930.json"
+      },
+      {
+        "canonical": "00932",
+        "filename": "tw00932_data.json",
+        "aliases": [
+          "TW00932"
+        ],
+        "mops_file": "fund_00932.json"
+      },
+      {
+        "canonical": "00934",
+        "filename": "tw00934_data.json",
+        "aliases": [
+          "TW00934"
+        ],
+        "mops_file": "fund_00934.json"
+      },
+      {
+        "canonical": "00935",
+        "filename": "tw00935_data.json",
+        "aliases": [
+          "TW00935"
+        ],
+        "mops_file": "fund_00935.json"
+      },
+      {
+        "canonical": "00936",
+        "filename": "tw00936_data.json",
+        "aliases": [
+          "TW00936"
+        ],
+        "mops_file": "fund_00936.json"
+      },
+      {
+        "canonical": "00938",
+        "filename": "tw00938_data.json",
+        "aliases": [
+          "TW00938"
+        ],
+        "mops_file": "fund_00938.json"
+      },
+      {
+        "canonical": "00939",
+        "filename": "tw00939_data.json",
+        "aliases": [
+          "TW00939"
+        ],
+        "mops_file": "fund_00939.json"
+      },
+      {
+        "canonical": "00943",
+        "filename": "tw00943_data.json",
+        "aliases": [
+          "TW00943"
+        ],
+        "mops_file": "fund_00943.json"
+      },
+      {
+        "canonical": "00944",
+        "filename": "tw00944_data.json",
+        "aliases": [
+          "TW00944"
+        ],
+        "mops_file": "fund_00944.json"
+      },
+      {
+        "canonical": "00946",
+        "filename": "tw00946_data.json",
+        "aliases": [
+          "TW00946"
+        ],
+        "mops_file": "fund_00946.json"
+      },
+      {
+        "canonical": "00947",
+        "filename": "tw00947_data.json",
+        "aliases": [
+          "TW00947"
+        ],
+        "mops_file": "fund_00947.json"
+      },
+      {
+        "canonical": "00952",
+        "filename": "tw00952_data.json",
+        "aliases": [
+          "TW00952"
+        ],
+        "mops_file": "fund_00952.json"
+      },
+      {
+        "canonical": "00961",
+        "filename": "tw00961_data.json",
+        "aliases": [
+          "TW00961"
+        ],
+        "mops_file": "fund_00961.json"
+      },
+      {
+        "canonical": "00962",
+        "filename": "tw00962_data.json",
+        "aliases": [
+          "TW00962"
+        ],
+        "mops_file": "fund_00962.json"
+      },
+      {
+        "canonical": "009802",
+        "filename": "tw009802_data.json",
+        "aliases": [
+          "TW009802"
+        ],
+        "mops_file": "fund_009802.json"
+      },
+      {
+        "canonical": "009803",
+        "filename": "tw009803_data.json",
+        "aliases": [
+          "TW009803"
+        ],
+        "mops_file": "fund_009803.json"
+      },
+      {
+        "canonical": "009804",
+        "filename": "tw009804_data.json",
+        "aliases": [
+          "TW009804"
+        ],
+        "mops_file": "fund_009804.json"
+      },
+      {
+        "canonical": "009808",
+        "filename": "tw009808_data.json",
+        "aliases": [
+          "TW009808"
+        ],
+        "mops_file": "fund_009808.json"
+      },
+      {
+        "canonical": "009809",
+        "filename": "tw009809_data.json",
+        "aliases": [
+          "TW009809"
+        ],
+        "mops_file": "fund_009809.json"
+      },
+      {
+        "canonical": "009816",
+        "filename": "tw009816_data.json",
+        "aliases": [
+          "TW009816"
+        ],
+        "mops_file": "fund_009816.json"
       },
       {
         "canonical": "TAIEX",
         "filename": "taiex_data.json",
-        "aliases": ["TWSE", "TSE"]
+        "aliases": [
+          "TWSE",
+          "TSE"
+        ]
       },
       {
         "canonical": "TPEX",
         "filename": "tpex_data.json",
-        "aliases": ["OTC"]
+        "aliases": [
+          "OTC"
+        ]
       },
       {
         "canonical": "TW_ALL",
         "filename": "twall_data.json",
-        "aliases": ["TWALL", "ALL_TW"]
+        "aliases": [
+          "TWALL",
+          "ALL_TW"
+        ]
       }
     ],
     "US": [
       {
         "canonical": "SP500",
         "filename": "sp500_data.json",
-        "aliases": ["S&P500"]
+        "aliases": [
+          "S&P500"
+        ]
       },
       {
         "canonical": "NASDAQ100",
         "filename": "nasdaq100_data.json",
-        "aliases": ["NDX"],
-        "kv_aliases": ["nasdaq100"]
+        "aliases": [
+          "NDX"
+        ],
+        "kv_aliases": [
+          "nasdaq100"
+        ]
       },
       {
         "canonical": "DOWJONES",
         "filename": "dowjones_data.json",
-        "aliases": ["DJI"],
-        "kv_aliases": ["dowjones"]
+        "aliases": [
+          "DJI"
+        ],
+        "kv_aliases": [
+          "dowjones"
+        ]
       },
       {
         "canonical": "SOX",
         "filename": "sox_data.json",
-        "aliases": ["PHLX", "SOXX"]
+        "aliases": [
+          "PHLX",
+          "SOXX"
+        ]
       }
     ],
     "JP": [
       {
         "canonical": "NIKKEI225",
         "filename": "nikkei225_data.json",
-        "aliases": ["N225", "JP225"]
+        "aliases": [
+          "N225",
+          "JP225"
+        ]
       }
     ],
     "HK": [
       {
         "canonical": "HSI",
         "filename": "hsi_data.json",
-        "aliases": ["HANGSENG"]
+        "aliases": [
+          "HANGSENG"
+        ]
       },
       {
         "canonical": "HSTECH",
@@ -114,17 +584,25 @@
       {
         "canonical": "DAX40",
         "filename": "dax40_data.json",
-        "aliases": ["DAX"]
+        "aliases": [
+          "DAX"
+        ]
       },
       {
         "canonical": "FTSE100",
         "filename": "ftse100_data.json",
-        "aliases": ["FTSE", "UK100"]
+        "aliases": [
+          "FTSE",
+          "UK100"
+        ]
       },
       {
         "canonical": "EUROSTOXX50",
         "filename": "eurostoxx50_data.json",
-        "aliases": ["SX5E", "STOXX50"]
+        "aliases": [
+          "SX5E",
+          "STOXX50"
+        ]
       }
     ]
   }

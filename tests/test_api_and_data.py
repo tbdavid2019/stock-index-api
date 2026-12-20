@@ -144,22 +144,24 @@ def test_mops_umbrella_fund_no_collision(tmp_path, monkeypatch):
     monkeypatch.setattr(crawler_mops, "DATA_DIR", tmp_path)
     html = """
     <html><body>
-      <table><tr><td>元大台灣ETF傘型證券投資信託基金 公司代號： A00101</td></tr></table>
+      <table><tr><td>民國115年第3季 元大台灣ETF傘型證券投資信託基金之電子科技證券投資信託基金 公司代號： A00005 公司名稱： 元大投信</td></tr></table>
       <table><tr><th>股票代號</th><th>股票名稱</th><th>持股比率</th></tr>
              <tr><td>2330</td><td>台積電</td><td>10%</td></tr></table>
-      <table><tr><td>元大台灣ETF傘型證券投資信託基金 公司代號： A00102</td></tr></table>
+      <table><tr><td>民國115年第3季 元大台灣ETF傘型證券投資信託基金之金融證券投資信託基金 公司代號： A00005 公司名稱： 元大投信</td></tr></table>
       <table><tr><th>股票代號</th><th>股票名稱</th><th>持股比率</th></tr>
              <tr><td>2881</td><td>富邦金</td><td>12%</td></tr></table>
-      <table><tr><td>元大臺灣ESG永續ETF證券投資信託基金 公司代號： A00850</td></tr></table>
+      <table><tr><td>民國115年第3季 國泰台灣高股息傘型證券投資信託基金之台灣ESG永續高股息ETF證券投資信託基金 公司代號： A00037 公司名稱： 國泰投信</td></tr></table>
       <table><tr><th>股票代號</th><th>股票名稱</th><th>持股比率</th></tr>
              <tr><td>2454</td><td>聯發科</td><td>8%</td></tr></table>
+      <table><tr><td>民國115年第3季 元大臺灣ESG永續ETF證券投資信託基金 公司代號： A00005 公司名稱： 元大投信</td></tr></table>
+      <table><tr><th>股票代號</th><th>股票名稱</th><th>持股比率</th></tr>
+             <tr><td>2317</td><td>鴻海</td><td>6%</td></tr></table>
     </body></html>
     """
     sections = crawler_mops.parse_individual_funds(html)
-    assert len(sections) == 3
+    assert len(sections) == 4
     files = {s["file"] for s in sections}
-    assert len(files) == 3
-    assert "fund_00850.json" in files
+    assert files == {"fund_0053.json", "fund_0055.json", "fund_00878.json", "fund_00850.json"}
     for fname in files:
         assert (tmp_path / fname).is_file()
 
@@ -285,7 +287,13 @@ exec "{sys.executable}" "$@"
     assert "warning::crawler-mops-individual.py failed" in proc.stderr
     assert "FAKE_NPX_OK" in proc.stdout
     bulk = json.loads(captured_bulk.read_text(encoding="utf-8"))
-    assert len(bulk) == 55
+    expected_keys = set()
+    for entries in manifest["markets"].values():
+        for entry in entries:
+            expected_keys.add(entry["canonical"])
+            expected_keys.update(entry.get("aliases", []))
+            expected_keys.update(entry.get("kv_aliases", []))
+    assert len(bulk) == len(expected_keys)
     assert all(json.loads(item["value"]) == {"TEST": "Example"} for item in bulk)
 
 

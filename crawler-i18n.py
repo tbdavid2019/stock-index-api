@@ -556,8 +556,14 @@ def get_us_slickcharts_data(index_key: str) -> dict:
     return local_data
 
 
-def get_moneydj_etf_data(etf_code: str, cache_file: str, fallback_dict: dict, min_count: int = 20) -> dict:
-    """從 MoneyDJ 抓取台股 ETF 成分股（失敗時降級至本地快取，最後才是內嵌備援）"""
+def get_moneydj_etf_data(
+    etf_code: str,
+    cache_file: str,
+    fallback_dict: dict,
+    min_count: int = 20,
+    mops_file: str | None = None,
+) -> dict:
+    """從 MoneyDJ 抓取台股 ETF 每日成分股（失敗依序降級至 MOPS 季報、本地快取、內嵌備援）"""
     url = f"https://www.moneydj.com/ETF/X/Basic/Basic0007B.xdjhtm?etfid={etf_code}.TW"
     logger.info("Fetching %s from MoneyDJ: %s", etf_code, url)
     stock_dict = {}
@@ -587,6 +593,12 @@ def get_moneydj_etf_data(etf_code: str, cache_file: str, fallback_dict: dict, mi
         )
     except Exception as exc:
         logger.warning("MoneyDJ %s fetch failed: %s; falling back", etf_code, exc)
+
+    if mops_file:
+        mops_data = load_cached_json(mops_file)
+        if len(mops_data) >= min_count:
+            logger.warning("Using MOPS quarterly fallback %s (%d items) for %s", mops_file, len(mops_data), etf_code)
+            return mops_data
 
     cached = load_cached_json(cache_file)
     if len(cached) >= min_count:
@@ -723,15 +735,29 @@ def collect_all_indices() -> dict:
     else:
         logger.warning("Skipping TW_ALL update because TAIEX or TPEX data is incomplete")
 
-    # 2. 台灣熱門指數與 ETF（MOPS 代號檔；00878/00919/00929/TPEX50 改為即時線上爬蟲）
-    tw_mops_sources = [
-        ("0050", "tw0050_data.json", ("fund_0050.json",)),
-        ("0100", "tw0100_data.json", ("fund_0100.json",)),
-        ("0056", "tw0056_data.json", ("fund_0056.json", "fund_台灣高股息.json")),
-        ("00713", "tw00713_data.json", ("fund_00713.json", "fund_台灣高股息低波動ETF.json")),
-        ("00850", "tw00850_data.json", ("fund_00850.json", "fund_臺灣ESG永續ETF.json")),
-        ("00940", "tw00940_data.json", ("fund_00940.json", "fund_臺灣價值高息ETF.json")),
-    ]
+    # 2. 台灣熱門指數與全體 MOPS ETF（由 indices.json 單一來源驅動）
+    manifest_path = BASE_DIR / "indices.json"
+    tw_mops_sources = []
+    if manifest_path.is_file():
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            for entry in manifest.get("markets", {}).get("TW", []):
+                mops_file = entry.get("mops_file")
+                if mops_file:
+                    tw_mops_sources.append((entry["canonical"], entry["filename"], (mops_file,)))
+        except (OSError, json.JSONDecodeError) as exc:
+            logger.warning("Failed to read indices.json for MOPS sources: %s", exc)
+
+    if not tw_mops_sources:
+        tw_mops_sources = [
+            ("0050", "tw0050_data.json", ("fund_0050.json",)),
+            ("0100", "tw0100_data.json", ("fund_0100.json",)),
+            ("0056", "tw0056_data.json", ("fund_0056.json",)),
+            ("00713", "tw00713_data.json", ("fund_00713.json",)),
+            ("00850", "tw00850_data.json", ("fund_00850.json",)),
+            ("00940", "tw00940_data.json", ("fund_00940.json",)),
+        ]
+
     for canonical, target_file, src_candidates in tw_mops_sources:
         data = {}
         for src_fund in src_candidates:
@@ -744,12 +770,14 @@ def collect_all_indices() -> dict:
         save_stock_data(data, target_file)
         results[canonical] = len(data)
 
-    for canonical, target_file, fallback_dict, min_count in (
-        ("00878", "tw00878_data.json", FALLBACK_TW00878, 25),
-        ("00919", "tw00919_data.json", FALLBACK_TW00919, 25),
-        ("00929", "tw00929_data.json", FALLBACK_TW00929, 30),
+    for canonical, target_file, fallback_dict, min_count, mops_fb in (
+        ("00878", "tw00878_data.json", FALLBACK_TW00878, 25, "fund_00878.json"),
+        ("00919", "tw00919_data.json", FALLBACK_TW00919, 25, "fund_00919.json"),
+        ("00929", "tw00929_data.json", FALLBACK_TW00929, 30, "fund_00929.json"),
     ):
-        etf_data = get_moneydj_etf_data(canonical, target_file, fallback_dict, min_count=min_count)
+        etf_data = get_moneydj_etf_data(
+            canonical, target_file, fallback_dict, min_count=min_count, mops_file=mops_fb,
+        )
         if etf_data:
             save_stock_data(etf_data, target_file)
             results[canonical] = len(etf_data)

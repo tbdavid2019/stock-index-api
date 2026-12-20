@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-20
+
+### Added
+- **MOPS 台股 ETF 全面擴充至全部 61 檔 (`crawler-mops-individual.py`, `indices.json`, `crawler-i18n.py`)**：
+  - 修正標題解析邏輯，解除原本只抓取「元大」的限制，完整收錄 18 家投信共 **61 檔**台股 ETF（元大、富邦、國泰、中信、群益、兆豐、永豐、凱基、台新、復華、富蘭克林華美、野村、第一金、大華銀、統一、玉山、聯邦、華南永昌），實測 **61/61 對應證券代號、0 未映射、0 重複**。
+  - 修正傘型子基金解析：優先提取「之...」後之子基金名稱，將原本互相覆蓋的兩檔 `台灣ETF傘型` 正確分離為 **`0053`**（電子科技，167 檔）與 **`0055`**（金融，15 檔），並將 `元大摩臺` 映射至 **`006203`**。
+  - 將新增的 52 檔 ETF 全數納入 `indices.json`（總計 **75** 個標準指數、**159** 個 Cloudflare KV 鍵），`crawler-i18n.py` 改由 `indices.json` 的 `mops_file` 欄位自動同步 `fund_<code>.json` → `tw<code>_data.json`。
+  - `00878`、`00919`、`00929` 維持 MoneyDJ 為每日主要來源，並新增 MOPS `fund_00878.json`/`fund_00919.json`/`fund_00929.json` 作為次級備援（優於本地舊快取與內嵌清單）。
+  - `funds_summary.json` 擴充記錄 `full_name`、`issuer`、`year`、`season`。
+
+### Removed
+- 清理舊版未映射與碰撞遺留之中文命名 MOPS 中間檔（`data/fund_台灣ETF傘型*.json`、`data/fund_摩臺*.json`、`data/fund_台灣高股息*.json`、`data/fund_臺灣*.json`）。
+
+### Changed
+- 同步更新 `tests/test_api_and_data.py`（傘型子基金 `0053`/`0055`/`00878`/`00850` 映射驗證，KV 鍵數改由 `indices.json` 動態計算）與 `readme.md`。
+
 ## [1.3.1] - 2026-12-20
 
 ### Changed
