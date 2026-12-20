@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-20
+
+### Changed
+- **GitHub Actions 升級至原生 Node 24 (`.github/workflows/update-data.yml`)**：`actions/checkout@v7`、`actions/setup-python@v7`、`actions/setup-node@v7` 與 `node-version: "24"`，消除 Node.js 20 棄用警示。
+- **Code Review (`codex` + `omp`) 修復**：
+  - `upload2KV.sh`：`crawler-mops-individual.py` 失敗時改輸出 `::warning::` 並繼續執行 `crawler-i18n.py` 與 KV 批次發布，避免單一 MOPS 異常阻斷全市場更新；同時區分 `WRANGLER_DIR` 與 `DATA_DIR`，正確支援 `DATA_DIR` 環境變數覆寫。
+  - `app.py`：`/search/{company_name}` 的 `limit` 改為 `Optional[int] = None`（未指定時回傳全部符合項目，確保向下相容不默默截斷）。
+  - `tests/test_api_and_data.py`：`/health` 預期數量改由 `indices.json` 動態計算；新增無 `limit` 全量搜尋驗證與 `upload2KV.sh` 端到端測試（驗證 MOPS 容錯與 `DATA_DIR` 覆寫）。
+
 ## [1.3.0] - 2026-12-20
 
 ### Added

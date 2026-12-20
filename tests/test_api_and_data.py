@@ -41,6 +41,9 @@ def test_manifest_files_are_valid_non_empty_dicts():
 
 
 def test_root_health_and_indices():
+    manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+    expected_count = sum(len(entries) for entries in manifest["markets"].values())
+
     r_root = client.get("/")
     assert r_root.status_code == 200
     assert "/health" in r_root.json()["available_endpoints"]
@@ -49,7 +52,7 @@ def test_root_health_and_indices():
     assert r_health.status_code == 200
     body = r_health.json()
     assert body["status"] == "ok"
-    assert body["loaded_indices"] == 23
+    assert body["loaded_indices"] == expected_count
     assert body["missing_indices"] == []
 
     r_indices = client.get("/indices")
@@ -104,6 +107,15 @@ def test_stock_info_normalization_and_multi_index():
 
 def test_search_validation_and_limit():
     assert client.get("/search/%20%20").status_code == 400
+    r_unlimited = client.get("/search/a")
+    assert r_unlimited.status_code == 200
+    unlimited_total = sum(
+        len(stocks)
+        for market_data in r_unlimited.json().values()
+        for stocks in market_data.values()
+    )
+    assert unlimited_total > 500
+
     r = client.get("/search/a?limit=5")
     assert r.status_code == 200
     total = sum(
@@ -200,4 +212,80 @@ def test_six_new_scrapers_parse_html_and_json(monkeypatch):
     monkeypatch.setattr(crawler_i18n.SESSION, "get", lambda *a, **kw: _FakeResp(text=hs_html))
     hstech = crawler_i18n.get_hstech_data()
     assert len(hstech) == 30 and hstech["0700.HK"] == "騰訊控股"
+
+
+def test_upload2kv_tolerates_mops_failure_and_respects_data_dir(tmp_path):
+    import os
+    import shutil
+    import subprocess
+    import sys
+
+    custom_data = tmp_path / "custom_data"
+    custom_data.mkdir()
+    manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+    for entries in manifest["markets"].values():
+        for entry in entries:
+            (custom_data / entry["filename"]).write_text('{"TEST": "Example"}', encoding="utf-8")
+
+    # Fake npx captures bulk payload and writes it out for assertion
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    captured_bulk = tmp_path / "captured_bulk.json"
+    fake_npx = fake_bin / "npx"
+    fake_npx.write_text(
+        f"#!/usr/bin/env bash\ncp \"$5\" \"{captured_bulk}\"\necho \"FAKE_NPX_OK\"\n",
+        encoding="utf-8",
+    )
+    fake_npx.chmod(0o755)
+
+    # Fake python wrapper fails on crawler-mops-individual.py, no-ops crawler-i18n.py, delegates inline validation
+    fake_py = fake_bin / "python_stub"
+    fake_py.write_text(
+        f"""#!/usr/bin/env bash
+if [[ "${{1:-}}" == "crawler-mops-individual.py" ]]; then
+  exit 1
+fi
+if [[ "${{1:-}}" == "crawler-i18n.py" ]]; then
+  exit 0
+fi
+exec "{sys.executable}" "$@"
+""",
+        encoding="utf-8",
+    )
+    fake_py.chmod(0o755)
+
+    # Provide temporary node_modules dir if repo data/node_modules does not exist
+    created_nm = False
+    nm_dir = DATA_DIR / "node_modules"
+    if not nm_dir.exists():
+        nm_dir.mkdir()
+        created_nm = True
+
+    try:
+        env = os.environ.copy()
+        env.update({
+            "PATH": f"{fake_bin}:{env['PATH']}",
+            "PYTHON_BIN": str(fake_py),
+            "DATA_DIR": str(custom_data),
+            "CLOUDFLARE_ACCOUNT_ID": "test-account",
+            "CLOUDFLARE_API_TOKEN": "test-token",
+            "CLOUDFLARE_KV_NAMESPACE_ID": "test-ns",
+        })
+        proc = subprocess.run(
+            ["bash", str(ROOT_DIR / "upload2KV.sh")],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+    finally:
+        if created_nm:
+            shutil.rmtree(nm_dir, ignore_errors=True)
+
+    assert "warning::crawler-mops-individual.py failed" in proc.stderr
+    assert "FAKE_NPX_OK" in proc.stdout
+    bulk = json.loads(captured_bulk.read_text(encoding="utf-8"))
+    assert len(bulk) == 55
+    assert all(json.loads(item["value"]) == {"TEST": "Example"} for item in bulk)
+
 

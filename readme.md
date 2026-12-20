@@ -70,7 +70,7 @@ uvicorn app:app --reload --port 8000
 - **`GET /indices`**：獲取所有市場（`TW`, `US`, `JP`, `HK`, `EU`）的可用指數清單。
 - **`GET /stocks/{index_name}`**：獲取指定指數或全市場的所有成分股（支援大小寫與別名映射）。
 - **`GET /stock/{stock_code}`**：跨市場查詢單檔股票所屬市場與指數（支援 `.TW`, `.TWO`, `.T`, `.HK`, `.DE`, `.L`, `.PA` 等後綴及 `BRK.B`/`BRK-B` 轉換；回傳 `index` 與完整 `indices` 清單）。
-- **`GET /search/{company_name}?limit=500`**：全球跨市場模糊搜尋公司名稱或代號（預設上限 500、最高 2000，拒絕空白查詢）。
+- **`GET /search/{company_name}`**：全球跨市場模糊搜尋公司名稱或代號（拒絕空白查詢；可選填 `?limit=` 限制回傳筆數，未指定時回傳全部符合項目）。
 - **`GET /market/{market}`**：獲取指定市場（`TW`, `US`, `JP`, `HK`, `EU`）的所有指數及成分股字典。
 
 ### 執行測試

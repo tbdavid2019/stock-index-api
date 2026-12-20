@@ -2,7 +2,8 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-DATA_DIR="$ROOT_DIR/data"
+WRANGLER_DIR="$ROOT_DIR/data"
+DATA_DIR="${DATA_DIR:-$ROOT_DIR/data}"
 MANIFEST_PATH="$ROOT_DIR/indices.json"
 CUSTOM_PYTHON_BIN="${PYTHON_BIN:-}"
 PYTHON_BIN="${PYTHON_BIN:-python3}"
@@ -23,11 +24,14 @@ fi
 
 cd "$ROOT_DIR"
 
-"$PYTHON_BIN" crawler-mops-individual.py
+export DATA_DIR
+if ! "$PYTHON_BIN" crawler-mops-individual.py; then
+  echo "::warning::crawler-mops-individual.py failed; continuing with cached MOPS fund files so global markets still update." >&2
+fi
 "$PYTHON_BIN" crawler-i18n.py
 
-if [[ ! -d "$DATA_DIR/node_modules" ]]; then
-  echo "Node.js dependencies are missing in $DATA_DIR. Run 'npm ci' in the data directory first." >&2
+if [[ ! -d "$WRANGLER_DIR/node_modules" ]]; then
+  echo "Node.js dependencies are missing in $WRANGLER_DIR. Run 'npm ci' in the data directory first." >&2
   exit 1
 fi
 
@@ -88,7 +92,7 @@ with open(bulk_path, "w", encoding="utf-8") as out:
 print(f"Validated manifest and prepared {len(bulk_entries)} KV entries for bulk upload.")
 PY
 
-cd "$DATA_DIR"
+cd "$WRANGLER_DIR"
 npx wrangler kv bulk put "$BULK_FILE" \
   --namespace-id="$KV_NAMESPACE_ID" \
   --remote

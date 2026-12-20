@@ -1,6 +1,6 @@
 from fastapi import FastAPI, HTTPException, Query
 from pathlib import Path
-from typing import Dict, Tuple
+from typing import Dict, Optional, Tuple
 import json
 import logging
 import os
@@ -238,7 +238,12 @@ def get_stock_info(stock_code: str):
 @app.get("/search/{company_name}")
 def search_company(
     company_name: str,
-    limit: int = Query(default=500, ge=1, le=2000, description="跨市場最大回傳筆數"),
+    limit: Optional[int] = Query(
+        default=None,
+        ge=1,
+        le=5000,
+        description="跨市場最大回傳筆數（未指定時回傳全部符合項目以維持向下相容）",
+    ),
 ):
     """根據公司名稱搜尋全球股票（跨市場模糊搜尋）"""
     query = company_name.lower().strip()
@@ -249,11 +254,11 @@ def search_company(
     total_matches = 0
 
     for market, indices in MARKET_INDICES.items():
-        if total_matches >= limit:
+        if limit is not None and total_matches >= limit:
             break
         market_hits = {}
         for idx in indices:
-            if total_matches >= limit:
+            if limit is not None and total_matches >= limit:
                 break
             _, filename, canonical = INDEX_FILE_MAPPING[idx]
             data = load_stock_data(filename)
@@ -264,7 +269,7 @@ def search_company(
                 if query in name.lower() or query in code.lower():
                     matches[code] = name
                     total_matches += 1
-                    if total_matches >= limit:
+                    if limit is not None and total_matches >= limit:
                         break
             if matches:
                 market_hits[canonical] = matches
