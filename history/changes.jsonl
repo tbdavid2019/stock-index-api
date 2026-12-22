@@ -1,0 +1,3 @@
+{"date": "2026-12-22", "index": "TAIEX", "count": 1101, "added": {}, "removed": {"2314": "台揚"}, "renamed": {}}
+{"date": "2026-12-22", "index": "TW_ALL", "count": 2004, "added": {}, "removed": {"2314": "台揚"}, "renamed": {}}
+{"date": "2026-12-22", "index": "NASDAQ100", "count": 101, "added": {"ANT": "Anthropic, PBC Class A Common Stock", "GM": "General Motors Company Common Stock", "HLT": "Hilton Worldwide Holdings Inc. Common Stock", "KMB": "Kimberly-Clark Corp.", "MDLN": "Medline Inc. Class A common stock"}, "removed": {"ALNY": "Alnylam Pharmaceuticals, Inc.", "CRWV": "CoreWeave, Inc. Class A Common Stock", "DXCM": "DexCom, Inc.", "MCHP": "Microchip Technology Inc", "ODFL": "Old Dominion Freight Line"}, "renamed": {}}
