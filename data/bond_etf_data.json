@@ -1,0 +1,16 @@
+{
+  "SGOV": "iShares 0-3 Month Treasury Bond ETF (美國0-3月超短債)",
+  "BIL": "SPDR Bloomberg 1-3 Month T-Bill ETF (美國國庫券)",
+  "SHY": "iShares 1-3 Year Treasury Bond ETF (美國1-3年短債)",
+  "IEI": "iShares 3-7 Year Treasury Bond ETF (美國3-7年中短債)",
+  "IEF": "iShares 7-10 Year Treasury Bond ETF (美國7-10年中長債)",
+  "TLT": "iShares 20+ Year Treasury Bond ETF (美國20年以上長債)",
+  "TIP": "iShares TIPS Bond ETF (美國抗通膨公債)",
+  "AGG": "iShares Core U.S. Aggregate Bond ETF (美國綜合債券)",
+  "BND": "Vanguard Total Bond Market ETF (美國總體債券)",
+  "LQD": "iShares iBoxx Investment Grade Corporate Bond ETF (投資級公司債)",
+  "VCIT": "Vanguard Intermediate-Term Corporate Bond ETF (中期投資級債)",
+  "HYG": "iShares iBoxx High Yield Corporate Bond ETF (高收益公司債)",
+  "JNK": "SPDR Bloomberg High Yield Bond ETF (高收益債)",
+  "EMB": "iShares J.P. Morgan USD Emerging Markets Bond ETF (新興市場主權債)"
+}

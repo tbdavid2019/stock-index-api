@@ -1,0 +1,23 @@
+{
+  "SPY": "SPDR S&P 500 ETF Trust (標普500大盤)",
+  "VOO": "Vanguard S&P 500 ETF (標普500)",
+  "VTI": "Vanguard Total Stock Market ETF (美國全市場)",
+  "QQQ": "Invesco QQQ Trust (那斯達克100)",
+  "DIA": "SPDR Dow Jones Industrial Average ETF (道瓊工業)",
+  "IWM": "iShares Russell 2000 ETF (羅素2000小型股)",
+  "SOXX": "iShares Semiconductor ETF (費城半導體)",
+  "SMH": "VanEck Semiconductor ETF (半導體龍頭)",
+  "XLK": "Technology Select Sector SPDR Fund (科技板塊)",
+  "XLF": "Financial Select Sector SPDR Fund (金融板塊)",
+  "XLE": "Energy Select Sector SPDR Fund (能源板塊)",
+  "XLV": "Health Care Select Sector SPDR Fund (醫療保健)",
+  "XLI": "Industrial Select Sector SPDR Fund (工業板塊)",
+  "XLP": "Consumer Staples Select Sector SPDR Fund (必需消費)",
+  "XLU": "Utilities Select Sector SPDR Fund (公用事業)",
+  "XLY": "Consumer Discretionary Select Sector SPDR Fund (非必需消費)",
+  "XLB": "Materials Select Sector SPDR Fund (原物料板塊)",
+  "XLRE": "Real Estate Select Sector SPDR Fund (房地產板塊)",
+  "XLC": "Communication Services Select Sector SPDR Fund (通訊服務)",
+  "ARKK": "ARK Innovation ETF (破壞式創新)",
+  "VT": "Vanguard Total World Stock ETF (全球股市)"
+}

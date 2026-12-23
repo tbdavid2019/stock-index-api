@@ -26,7 +26,7 @@ client = TestClient(app_mod.app)
 def test_manifest_files_are_valid_non_empty_dicts():
     manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
     markets = manifest["markets"]
-    assert set(markets.keys()) == {"TW", "US", "JP", "HK", "EU"}
+    assert set(markets.keys()) == {"TW", "US", "JP", "HK", "EU", "ETF", "FUTURES", "FX"}
 
     for market, entries in markets.items():
         assert entries, f"Market {market} has no indices"
@@ -58,6 +58,9 @@ def test_root_health_and_indices():
     r_indices = client.get("/indices")
     assert r_indices.status_code == 200
     assert "TW" in r_indices.json()["indices"]
+    assert "ETF" in r_indices.json()["indices"]
+    assert "FUTURES" in r_indices.json()["indices"]
+    assert "FX" in r_indices.json()["indices"]
 
 
 @pytest.mark.parametrize(
@@ -74,6 +77,16 @@ def test_root_health_and_indices():
         ("HANGSENG", "HK", "HSI"),
         ("UK100", "EU", "FTSE100"),
         ("SX5E", "EU", "EUROSTOXX50"),
+        ("SECTOR_ETF", "ETF", "US_SECTOR_ETF"),
+        ("BONDS_ETF", "ETF", "BOND_ETF"),
+        ("CROSS_ASSET_ETF", "ETF", "COMMODITY_CRYPTO_ETF"),
+        ("TW_ETF", "ETF", "TW_POPULAR_ETF"),
+        ("ENERGY", "FUTURES", "ENERGY_FUTURES"),
+        ("GOLD_FUTURES", "FUTURES", "METALS_FUTURES"),
+        ("AGRI", "FUTURES", "AGRI_FUTURES"),
+        ("MACRO_FUTURES", "FUTURES", "INDEX_RATES_FUTURES"),
+        ("G10_FX", "FX", "MAJOR_FX"),
+        ("TW_FX", "FX", "ASIA_FX"),
     ],
 )
 def test_index_alias_resolution(alias, expected_market, expected_canonical):
@@ -103,6 +116,18 @@ def test_stock_info_normalization_and_multi_index():
     r_eu = client.get("/stock/SAP")
     assert r_eu.status_code == 200
     assert "EU" in r_eu.json()
+
+    r_oil = client.get("/stock/CL")
+    assert r_oil.status_code == 200
+    assert "FUTURES" in r_oil.json()
+
+    r_fx = client.get("/stock/TWD")
+    assert r_fx.status_code == 200
+    assert "FX" in r_fx.json()
+
+    r_etf = client.get("/stock/0050")
+    assert r_etf.status_code == 200
+    assert "ETF" in r_etf.json()
 
 
 def test_search_validation_and_limit():

@@ -604,6 +604,94 @@
           "STOXX50"
         ]
       }
+    ],
+    "ETF": [
+      {
+        "canonical": "US_SECTOR_ETF",
+        "filename": "us_sector_etf_data.json",
+        "aliases": [
+          "SECTOR_ETF",
+          "US_ETF"
+        ]
+      },
+      {
+        "canonical": "BOND_ETF",
+        "filename": "bond_etf_data.json",
+        "aliases": [
+          "BONDS_ETF",
+          "TREASURY_ETF"
+        ]
+      },
+      {
+        "canonical": "COMMODITY_CRYPTO_ETF",
+        "filename": "commodity_crypto_etf_data.json",
+        "aliases": [
+          "CROSS_ASSET_ETF",
+          "COMMODITY_ETF",
+          "CRYPTO_ETF"
+        ]
+      },
+      {
+        "canonical": "TW_POPULAR_ETF",
+        "filename": "tw_popular_etf_data.json",
+        "aliases": [
+          "TW_ETF",
+          "TAIWAN_ETF"
+        ]
+      }
+    ],
+    "FUTURES": [
+      {
+        "canonical": "ENERGY_FUTURES",
+        "filename": "energy_futures_data.json",
+        "aliases": [
+          "ENERGY",
+          "OIL_FUTURES"
+        ]
+      },
+      {
+        "canonical": "METALS_FUTURES",
+        "filename": "metals_futures_data.json",
+        "aliases": [
+          "METALS",
+          "GOLD_FUTURES"
+        ]
+      },
+      {
+        "canonical": "AGRI_FUTURES",
+        "filename": "agri_futures_data.json",
+        "aliases": [
+          "AGRI",
+          "AGRICULTURE_FUTURES"
+        ]
+      },
+      {
+        "canonical": "INDEX_RATES_FUTURES",
+        "filename": "index_rates_futures_data.json",
+        "aliases": [
+          "INDEX_FUTURES",
+          "RATES_FUTURES",
+          "MACRO_FUTURES"
+        ]
+      }
+    ],
+    "FX": [
+      {
+        "canonical": "MAJOR_FX",
+        "filename": "major_fx_data.json",
+        "aliases": [
+          "G10_FX",
+          "FOREX_MAJOR"
+        ]
+      },
+      {
+        "canonical": "ASIA_FX",
+        "filename": "asia_fx_data.json",
+        "aliases": [
+          "EM_ASIA_FX",
+          "TW_FX"
+        ]
+      }
     ]
   }
 }

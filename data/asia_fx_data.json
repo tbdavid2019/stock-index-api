@@ -1,0 +1,11 @@
+{
+  "TWD=X": "USD/TWD (美元兌新台幣)",
+  "CNY=X": "USD/CNY (美元兌在岸人民幣)",
+  "CNH=X": "USD/CNH (美元兌離岸人民幣)",
+  "HKD=X": "USD/HKD (美元兌港幣)",
+  "KRW=X": "USD/KRW (美元兌韓元)",
+  "SGD=X": "USD/SGD (美元兌新加坡幣)",
+  "INR=X": "USD/INR (美元兌印度盧比)",
+  "THB=X": "USD/THB (美元兌泰銖)",
+  "JPYTWD=X": "JPY/TWD (日圓兌新台幣)"
+}

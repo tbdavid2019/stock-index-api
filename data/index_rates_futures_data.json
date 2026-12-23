@@ -1,0 +1,11 @@
+{
+  "ES=F": "E-mini S&P 500 Futures (標普500指數期貨)",
+  "NQ=F": "E-mini Nasdaq-100 Futures (那斯達克100指數期貨)",
+  "YM=F": "Mini Dow Jones Industrial Futures (小道瓊指數期貨)",
+  "RTY=F": "E-mini Russell 2000 Futures (羅素2000指數期貨)",
+  "NKD=F": "Nikkei 225 USD Futures (日經225指數期貨)",
+  "ZN=F": "10-Year US Treasury Note Futures (美國10年期公債期貨)",
+  "ZB=F": "30-Year US Treasury Bond Futures (美國30年期公債期貨)",
+  "ZT=F": "2-Year US Treasury Note Futures (美國2年期公債期貨)",
+  "^VIX": "CBOE Volatility Index (VIX 恐慌指數)"
+}

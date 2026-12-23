@@ -1,0 +1,12 @@
+{
+  "DX-Y.NYB": "US Dollar Index (DXY 美元指數)",
+  "EURUSD=X": "EUR/USD (歐元兌美元)",
+  "USDJPY=X": "USD/JPY (美元兌日圓)",
+  "GBPUSD=X": "GBP/USD (英鎊兌美元)",
+  "USDCHF=X": "USD/CHF (美元兌瑞郎)",
+  "AUDUSD=X": "AUD/USD (澳幣兌美元)",
+  "USDCAD=X": "USD/CAD (美元兌加幣)",
+  "NZDUSD=X": "NZD/USD (紐幣兌美元)",
+  "EURJPY=X": "EUR/JPY (歐元兌日圓)",
+  "EURGBP=X": "EUR/GBP (歐元兌英鎊)"
+}

@@ -129,6 +129,21 @@ def _stock_code_candidates(market: str, code_raw: str, code_upper: str) -> list:
             candidates.extend(f"{bare}{suffix}" for suffix in _EU_SUFFIXES)
         return candidates
 
+    if market == "ETF":
+        bare = code_upper.removesuffix(".TW").removesuffix(".TWO")
+        candidates = [code_raw, code_upper, bare]
+        if bare.isdigit() or (len(bare) >= 4 and bare[0].isdigit()):
+            candidates.extend([f"{bare}.TW", f"{bare}.TWO"])
+        return candidates
+
+    if market == "FUTURES":
+        bare = code_upper.removesuffix("=F")
+        return [code_raw, code_upper, f"{bare}=F", bare]
+
+    if market == "FX":
+        bare = code_upper.removesuffix("=X").replace("/", "")
+        return [code_raw, code_upper, f"{bare}=X", bare]
+
     return [code_raw, code_upper]
 
 

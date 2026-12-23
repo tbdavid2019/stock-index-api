@@ -1,0 +1,16 @@
+{
+  "GLD": "SPDR Gold Shares (黃金現貨 ETF)",
+  "IAU": "iShares Gold Trust (黃金現貨 ETF)",
+  "SLV": "iShares Silver Trust (白銀現貨 ETF)",
+  "PPLT": "abrdn Physical Platinum Shares ETF (白金現貨 ETF)",
+  "USO": "United States Oil Fund (WTI 原油 ETF)",
+  "BNO": "United States Brent Oil Fund (布蘭特原油 ETF)",
+  "UNG": "United States Natural Gas Fund (天然氣 ETF)",
+  "CPER": "United States Copper Index Fund (期銅 ETF)",
+  "DBC": "Invesco DB Commodity Index Tracking Fund (綜合大宗商品 ETF)",
+  "DBA": "Invesco DB Agriculture Fund (農產品綜合 ETF)",
+  "IBIT": "iShares Bitcoin Trust ETF (比特幣現貨 ETF)",
+  "FBTC": "Fidelity Wise Origin Bitcoin Fund (富達比特幣現貨 ETF)",
+  "ETHA": "iShares Ethereum Trust ETF (以太幣現貨 ETF)",
+  "FETH": "Fidelity Ethereum Fund (富達以太幣現貨 ETF)"
+}

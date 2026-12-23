@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-23
+
+### Added
+- **擴充全球跨資產市場 (`ETF`, `FUTURES`, `FX`)**：
+  - `indices.json` 新增 3 大跨資產市場（共 10 份標準 `*_data.json`，自動納入每日排程與 Cloudflare Workers KV 批次發布）：
+    - **`ETF`**：`US_SECTOR_ETF`（標普 11 大板塊與大盤）、`BOND_ETF`（美債全存續期與信用債）、`COMMODITY_CRYPTO_ETF`（黃金／原油／天然氣／銅／BTC／ETH 現貨 ETF）、`TW_POPULAR_ETF`（每日從 MOPS `funds_summary.json` 動態匯整 61 檔台股 ETF＋熱門美債／美股 ETF）。
+    - **`FUTURES`**：`ENERGY_FUTURES`（WTI/布蘭特原油、天然氣、汽油、熱燃油）、`METALS_FUTURES`（金/銀/銅/白金/鈀金）、`AGRI_FUTURES`（玉米/小麥/黃豆/咖啡/糖/棉/可可）、`INDEX_RATES_FUTURES`（ES/NQ/YM/RTY/NKD/美債期貨/VIX）。
+    - **`FX`**：`MAJOR_FX`（美元指數 DXY 與 G10 貨幣對）、`ASIA_FX`（USD/TWD、CNY、CNH、HKD、KRW、SGD、JPY/TWD 等）。
+  - `app.py` 強化 `_stock_code_candidates()`，支援 `CL` → `CL=F`、`TWD` → `TWD=X`、`0050` → `0050.TW` 簡寫跨市場查詢。
+  - 更新 `tests/test_api_and_data.py` 與 `readme.md`。
+
 ## [1.5.0] - 2026-12-20
 
 ### Added

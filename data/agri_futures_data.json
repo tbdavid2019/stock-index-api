@@ -1,0 +1,11 @@
+{
+  "ZC=F": "CBOT Corn Futures (芝加哥玉米期貨)",
+  "ZW=F": "CBOT Wheat Futures (芝加哥小麥期貨)",
+  "ZS=F": "CBOT Soybean Futures (芝加哥黃豆期貨)",
+  "ZM=F": "CBOT Soybean Meal Futures (黃豆粉期貨)",
+  "ZL=F": "CBOT Soybean Oil Futures (黃豆油期貨)",
+  "KC=F": "ICE Coffee C Futures (咖啡期貨)",
+  "SB=F": "ICE Sugar No.11 Futures (原糖期貨)",
+  "CT=F": "ICE Cotton No.2 Futures (棉花期貨)",
+  "CC=F": "ICE Cocoa Futures (可可期貨)"
+}

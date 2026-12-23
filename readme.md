@@ -45,6 +45,22 @@
 - **`FTSE100` / `FTSE` / `UK100`**：英國倫敦富時 100 指數（100 檔，取自 Wikipedia；目前快照含歷史格式 `BT.A`，後續抓取會補齊 `.L` 後綴）。
 - **`EUROSTOXX50` / `SX5E` / `STOXX50`**：歐洲藍籌 50 指數（50 檔，取自 Wikipedia）。
 
+### 6. 🌐 全球跨資產與台灣熱門 ETF (`ETF`)
+- **`US_SECTOR_ETF` / `SECTOR_ETF` / `US_ETF`**：美股大盤（`SPY`, `QQQ`, `IWM`, `SOXX`, `SMH`）與標普 11 大產業板塊 ETF（`XLK`, `XLF`, `XLE`, `XLV`…）。
+- **`BOND_ETF` / `BONDS_ETF` / `TREASURY_ETF`**：美債全存續期（`SGOV`, `SHY`, `IEI`, `IEF`, `TLT`, `TIP`）與信用債（`AGG`, `LQD`, `HYG`, `EMB`）。
+- **`COMMODITY_CRYPTO_ETF` / `CROSS_ASSET_ETF` / `COMMODITY_ETF` / `CRYPTO_ETF`**：黃金／白銀／原油／天然氣／銅與比特幣、以太幣現貨 ETF（`GLD`, `SLV`, `USO`, `UNG`, `CPER`, `IBIT`, `ETHA`…）。
+- **`TW_POPULAR_ETF` / `TW_ETF` / `TAIWAN_ETF`**：每日自動由 MOPS `funds_summary.json` 動態匯整 61 檔台股 ETF 掛牌代號，並納入熱門美債／美股／科技 ETF（`00679B.TWO`, `00687B.TWO`, `00757.TW`, `00830.TW`…）。
+
+### 7. 🛢️ 能源、貴金屬、農產品與股指利率期貨 (`FUTURES`)
+- **`ENERGY_FUTURES` / `ENERGY` / `OIL_FUTURES`**：WTI 原油 (`CL=F`)、布蘭特原油 (`BZ=F`)、天然氣 (`NG=F`)、汽油 (`RB=F`)、熱燃油 (`HO=F`)。
+- **`METALS_FUTURES` / `METALS` / `GOLD_FUTURES`**：黃金 (`GC=F`)、白銀 (`SI=F`)、期銅 (`HG=F`)、白金 (`PL=F`)、鈀金 (`PA=F`)。
+- **`AGRI_FUTURES` / `AGRI` / `AGRICULTURE_FUTURES`**：玉米 (`ZC=F`)、小麥 (`ZW=F`)、黃豆 (`ZS=F`)、咖啡 (`KC=F`)、原糖 (`SB=F`)、棉花 (`CT=F`)、可可 (`CC=F`)。
+- **`INDEX_RATES_FUTURES` / `INDEX_FUTURES` / `RATES_FUTURES` / `MACRO_FUTURES`**：標普/那指/道瓊/羅素/日經期貨 (`ES=F`, `NQ=F`, `YM=F`, `RTY=F`, `NKD=F`)、美債期貨 (`ZN=F`, `ZB=F`, `ZT=F`) 與恐慌指數 (`^VIX`)。
+
+### 8. 💱 全球主要與亞洲外匯匯率 (`FX`)
+- **`MAJOR_FX` / `G10_FX` / `FOREX_MAJOR`**：美元指數 (`DX-Y.NYB`) 及 G10 主要貨幣對 (`EURUSD=X`, `USDJPY=X`, `GBPUSD=X`, `AUDUSD=X`…)。
+- **`ASIA_FX` / `EM_ASIA_FX` / `TW_FX`**：美元/台幣 (`TWD=X`)、人民幣 (`CNY=X`, `CNH=X`)、港幣 (`HKD=X`)、韓元 (`KRW=X`)、新幣 (`SGD=X`)、日圓/台幣 (`JPYTWD=X`)。
+
 ---
 
 ## 快速使用

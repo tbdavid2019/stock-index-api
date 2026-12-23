@@ -873,7 +873,195 @@ def collect_all_indices() -> dict:
             save_stock_data(eu_data, fn, index_name=canonical)
             results[canonical] = len(eu_data)
 
+    # 7. 跨資產 ETF / 期貨 / 外匯 (ETF, FUTURES, FX)
+    for canonical, fn, cross_data in collect_cross_asset_universes():
+        if cross_data:
+            save_stock_data(cross_data, fn, index_name=canonical)
+            results[canonical] = len(cross_data)
+
     return results
+
+
+# ==============================================================================
+# Cross-Asset Universes (ETF / Futures Continuous Contracts / FX)
+# Uses canonical Yahoo Finance ticker symbols so all downstream engines can query
+# OHLCV directly without symbol remapping.
+# ==============================================================================
+
+US_SECTOR_ETF_UNIVERSE = {
+    "SPY": "SPDR S&P 500 ETF Trust (標普500大盤)",
+    "VOO": "Vanguard S&P 500 ETF (標普500)",
+    "VTI": "Vanguard Total Stock Market ETF (美國全市場)",
+    "QQQ": "Invesco QQQ Trust (那斯達克100)",
+    "DIA": "SPDR Dow Jones Industrial Average ETF (道瓊工業)",
+    "IWM": "iShares Russell 2000 ETF (羅素2000小型股)",
+    "SOXX": "iShares Semiconductor ETF (費城半導體)",
+    "SMH": "VanEck Semiconductor ETF (半導體龍頭)",
+    "XLK": "Technology Select Sector SPDR Fund (科技板塊)",
+    "XLF": "Financial Select Sector SPDR Fund (金融板塊)",
+    "XLE": "Energy Select Sector SPDR Fund (能源板塊)",
+    "XLV": "Health Care Select Sector SPDR Fund (醫療保健)",
+    "XLI": "Industrial Select Sector SPDR Fund (工業板塊)",
+    "XLP": "Consumer Staples Select Sector SPDR Fund (必需消費)",
+    "XLU": "Utilities Select Sector SPDR Fund (公用事業)",
+    "XLY": "Consumer Discretionary Select Sector SPDR Fund (非必需消費)",
+    "XLB": "Materials Select Sector SPDR Fund (原物料板塊)",
+    "XLRE": "Real Estate Select Sector SPDR Fund (房地產板塊)",
+    "XLC": "Communication Services Select Sector SPDR Fund (通訊服務)",
+    "ARKK": "ARK Innovation ETF (破壞式創新)",
+    "VT": "Vanguard Total World Stock ETF (全球股市)",
+}
+
+BOND_ETF_UNIVERSE = {
+    "SGOV": "iShares 0-3 Month Treasury Bond ETF (美國0-3月超短債)",
+    "BIL": "SPDR Bloomberg 1-3 Month T-Bill ETF (美國國庫券)",
+    "SHY": "iShares 1-3 Year Treasury Bond ETF (美國1-3年短債)",
+    "IEI": "iShares 3-7 Year Treasury Bond ETF (美國3-7年中短債)",
+    "IEF": "iShares 7-10 Year Treasury Bond ETF (美國7-10年中長債)",
+    "TLT": "iShares 20+ Year Treasury Bond ETF (美國20年以上長債)",
+    "TIP": "iShares TIPS Bond ETF (美國抗通膨公債)",
+    "AGG": "iShares Core U.S. Aggregate Bond ETF (美國綜合債券)",
+    "BND": "Vanguard Total Bond Market ETF (美國總體債券)",
+    "LQD": "iShares iBoxx Investment Grade Corporate Bond ETF (投資級公司債)",
+    "VCIT": "Vanguard Intermediate-Term Corporate Bond ETF (中期投資級債)",
+    "HYG": "iShares iBoxx High Yield Corporate Bond ETF (高收益公司債)",
+    "JNK": "SPDR Bloomberg High Yield Bond ETF (高收益債)",
+    "EMB": "iShares J.P. Morgan USD Emerging Markets Bond ETF (新興市場主權債)",
+}
+
+COMMODITY_CRYPTO_ETF_UNIVERSE = {
+    "GLD": "SPDR Gold Shares (黃金現貨 ETF)",
+    "IAU": "iShares Gold Trust (黃金現貨 ETF)",
+    "SLV": "iShares Silver Trust (白銀現貨 ETF)",
+    "PPLT": "abrdn Physical Platinum Shares ETF (白金現貨 ETF)",
+    "USO": "United States Oil Fund (WTI 原油 ETF)",
+    "BNO": "United States Brent Oil Fund (布蘭特原油 ETF)",
+    "UNG": "United States Natural Gas Fund (天然氣 ETF)",
+    "CPER": "United States Copper Index Fund (期銅 ETF)",
+    "DBC": "Invesco DB Commodity Index Tracking Fund (綜合大宗商品 ETF)",
+    "DBA": "Invesco DB Agriculture Fund (農產品綜合 ETF)",
+    "IBIT": "iShares Bitcoin Trust ETF (比特幣現貨 ETF)",
+    "FBTC": "Fidelity Wise Origin Bitcoin Fund (富達比特幣現貨 ETF)",
+    "ETHA": "iShares Ethereum Trust ETF (以太幣現貨 ETF)",
+    "FETH": "Fidelity Ethereum Fund (富達以太幣現貨 ETF)",
+}
+
+TW_CORE_EXTRA_ETFS = {
+    "00679B.TWO": "元大美債20年",
+    "00687B.TWO": "國泰20年美債",
+    "00937B.TWO": "群益ESG投等債20+",
+    "00719B.TWO": "元大美債1-3年",
+    "00720B.TWO": "元大投資級公司債",
+    "00757.TW": "統一FANG+",
+    "00662.TW": "富邦NASDAQ",
+    "00830.TW": "國泰費城半導體",
+    "00646.TW": "元大S&P500",
+    "00631L.TW": "元大台灣50正2",
+}
+
+ENERGY_FUTURES_UNIVERSE = {
+    "CL=F": "WTI Crude Oil Futures (紐約輕原油連續合約)",
+    "BZ=F": "Brent Crude Oil Futures (布蘭特原油連續合約)",
+    "NG=F": "Henry Hub Natural Gas Futures (美國天然氣連續合約)",
+    "RB=F": "RBOB Gasoline Futures (RBOB 汽油連續合約)",
+    "HO=F": "NY Harbor ULSD Heating Oil Futures (熱燃油連續合約)",
+}
+
+METALS_FUTURES_UNIVERSE = {
+    "GC=F": "COMEX Gold Futures (紐約黃金期貨連續合約)",
+    "SI=F": "COMEX Silver Futures (紐約白銀期貨連續合約)",
+    "HG=F": "COMEX Copper Futures (紐約期銅連續合約)",
+    "PL=F": "NYMEX Platinum Futures (白金期貨連續合約)",
+    "PA=F": "NYMEX Palladium Futures (鈀金期貨連續合約)",
+}
+
+AGRI_FUTURES_UNIVERSE = {
+    "ZC=F": "CBOT Corn Futures (芝加哥玉米期貨)",
+    "ZW=F": "CBOT Wheat Futures (芝加哥小麥期貨)",
+    "ZS=F": "CBOT Soybean Futures (芝加哥黃豆期貨)",
+    "ZM=F": "CBOT Soybean Meal Futures (黃豆粉期貨)",
+    "ZL=F": "CBOT Soybean Oil Futures (黃豆油期貨)",
+    "KC=F": "ICE Coffee C Futures (咖啡期貨)",
+    "SB=F": "ICE Sugar No.11 Futures (原糖期貨)",
+    "CT=F": "ICE Cotton No.2 Futures (棉花期貨)",
+    "CC=F": "ICE Cocoa Futures (可可期貨)",
+}
+
+INDEX_RATES_FUTURES_UNIVERSE = {
+    "ES=F": "E-mini S&P 500 Futures (標普500指數期貨)",
+    "NQ=F": "E-mini Nasdaq-100 Futures (那斯達克100指數期貨)",
+    "YM=F": "Mini Dow Jones Industrial Futures (小道瓊指數期貨)",
+    "RTY=F": "E-mini Russell 2000 Futures (羅素2000指數期貨)",
+    "NKD=F": "Nikkei 225 USD Futures (日經225指數期貨)",
+    "ZN=F": "10-Year US Treasury Note Futures (美國10年期公債期貨)",
+    "ZB=F": "30-Year US Treasury Bond Futures (美國30年期公債期貨)",
+    "ZT=F": "2-Year US Treasury Note Futures (美國2年期公債期貨)",
+    "^VIX": "CBOE Volatility Index (VIX 恐慌指數)",
+}
+
+MAJOR_FX_UNIVERSE = {
+    "DX-Y.NYB": "US Dollar Index (DXY 美元指數)",
+    "EURUSD=X": "EUR/USD (歐元兌美元)",
+    "USDJPY=X": "USD/JPY (美元兌日圓)",
+    "GBPUSD=X": "GBP/USD (英鎊兌美元)",
+    "USDCHF=X": "USD/CHF (美元兌瑞郎)",
+    "AUDUSD=X": "AUD/USD (澳幣兌美元)",
+    "USDCAD=X": "USD/CAD (美元兌加幣)",
+    "NZDUSD=X": "NZD/USD (紐幣兌美元)",
+    "EURJPY=X": "EUR/JPY (歐元兌日圓)",
+    "EURGBP=X": "EUR/GBP (歐元兌英鎊)",
+}
+
+ASIA_FX_UNIVERSE = {
+    "TWD=X": "USD/TWD (美元兌新台幣)",
+    "CNY=X": "USD/CNY (美元兌在岸人民幣)",
+    "CNH=X": "USD/CNH (美元兌離岸人民幣)",
+    "HKD=X": "USD/HKD (美元兌港幣)",
+    "KRW=X": "USD/KRW (美元兌韓元)",
+    "SGD=X": "USD/SGD (美元兌新加坡幣)",
+    "INR=X": "USD/INR (美元兌印度盧比)",
+    "THB=X": "USD/THB (美元兌泰銖)",
+    "JPYTWD=X": "JPY/TWD (日圓兌新台幣)",
+}
+
+
+def get_tw_popular_etf_data() -> dict:
+    """Dynamically assemble Taiwan popular ETF tickers from MOPS funds_summary.json + core bond/US ETFs."""
+    etfs = dict(TW_CORE_EXTRA_ETFS)
+    summary_path = DATA_DIR / "funds_summary.json"
+    if summary_path.is_file():
+        try:
+            items = json.loads(summary_path.read_text(encoding="utf-8"))
+            if isinstance(items, list):
+                for item in items:
+                    if not isinstance(item, dict):
+                        continue
+                    code = str(item.get("fund_code", "")).strip().upper()
+                    name = str(item.get("fund_name", "")).strip()
+                    if not code or not name:
+                        continue
+                    # MOPS uses 0100 for Yuanta Mid-Cap 100 (TWSE ticker 0051.TW)
+                    ticker = "0051.TW" if code == "0100" else f"{code}.TW"
+                    etfs[ticker] = name
+        except (OSError, json.JSONDecodeError) as exc:
+            logger.warning("Failed to parse funds_summary.json for TW_POPULAR_ETF: %s", exc)
+    return dict(sorted(etfs.items()))
+
+
+def collect_cross_asset_universes() -> list:
+    """Return canonical (index_name, filename, data_dict) tuples for ETF, FUTURES, and FX markets."""
+    return [
+        ("US_SECTOR_ETF", "us_sector_etf_data.json", dict(US_SECTOR_ETF_UNIVERSE)),
+        ("BOND_ETF", "bond_etf_data.json", dict(BOND_ETF_UNIVERSE)),
+        ("COMMODITY_CRYPTO_ETF", "commodity_crypto_etf_data.json", dict(COMMODITY_CRYPTO_ETF_UNIVERSE)),
+        ("TW_POPULAR_ETF", "tw_popular_etf_data.json", get_tw_popular_etf_data()),
+        ("ENERGY_FUTURES", "energy_futures_data.json", dict(ENERGY_FUTURES_UNIVERSE)),
+        ("METALS_FUTURES", "metals_futures_data.json", dict(METALS_FUTURES_UNIVERSE)),
+        ("AGRI_FUTURES", "agri_futures_data.json", dict(AGRI_FUTURES_UNIVERSE)),
+        ("INDEX_RATES_FUTURES", "index_rates_futures_data.json", dict(INDEX_RATES_FUTURES_UNIVERSE)),
+        ("MAJOR_FX", "major_fx_data.json", dict(MAJOR_FX_UNIVERSE)),
+        ("ASIA_FX", "asia_fx_data.json", dict(ASIA_FX_UNIVERSE)),
+    ]
 
 
 if __name__ == "__main__":
@@ -881,4 +1069,4 @@ if __name__ == "__main__":
     summary = collect_all_indices()
     logger.info("Collection Summary:")
     for index_name, count in sorted(summary.items()):
-        logger.info("  • %-14s: %5d constituents", index_name, count)
+        logger.info("  • %-22s: %5d constituents", index_name, count)
