@@ -4,3 +4,5 @@
 {"date": "2026-12-23", "index": "SP500", "count": 510, "added": {"LNG": "Cheniere Energy Inc", "ROIV": "Roivant Sciences Ltd. Common Shares"}, "removed": {"ARE": "Alexandria Real Estate Equities, Inc.", "MOS": "The Mosaic Company"}, "renamed": {}}
 {"date": "2026-12-25", "index": "TAIEX", "count": 1102, "added": {"7874": "禾碩康-KY"}, "removed": {}, "renamed": {"3708": {"from": "上緯控股", "to": "上緯投控"}}}
 {"date": "2026-12-25", "index": "TW_ALL", "count": 2005, "added": {"7874": "禾碩康-KY"}, "removed": {}, "renamed": {"3708": {"from": "上緯控股", "to": "上緯投控"}}}
+{"date": "2026-12-26", "index": "TAIEX", "count": 1102, "added": {}, "removed": {}, "renamed": {"3708": {"from": "上緯投控", "to": "上緯控股"}}}
+{"date": "2026-12-26", "index": "TW_ALL", "count": 2005, "added": {}, "removed": {}, "renamed": {"3708": {"from": "上緯投控", "to": "上緯控股"}}}
