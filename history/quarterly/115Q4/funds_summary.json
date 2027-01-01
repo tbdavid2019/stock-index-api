@@ -1,0 +1,167 @@
+[
+  {
+    "fund_name": "永豐臺灣加權",
+    "full_name": "永豐臺灣加權ETF證券投資信託基金",
+    "fund_code": "006204",
+    "company_id": "A00025",
+    "issuer": "永豐投信",
+    "holdings_count": 277,
+    "file": "fund_006204.json",
+    "year": 115,
+    "season": 4
+  },
+  {
+    "fund_name": "永豐台灣智能車供應鏈",
+    "full_name": "永豐台灣智能車供應鏈ETF證券投資信託基金",
+    "fund_code": "00901",
+    "company_id": "A00025",
+    "issuer": "永豐投信",
+    "holdings_count": 50,
+    "file": "fund_00901.json",
+    "year": 115,
+    "season": 4
+  },
+  {
+    "fund_name": "台新臺灣全市場半導體精選30",
+    "full_name": "台新臺灣全市場半導體精選30ETF證券投資信託基金",
+    "fund_code": "00904",
+    "company_id": "A00047",
+    "issuer": "台新投信",
+    "holdings_count": 30,
+    "file": "fund_00904.json",
+    "year": 115,
+    "season": 4
+  },
+  {
+    "fund_name": "富蘭克林華美臺灣Smart",
+    "full_name": "富蘭克林華美臺灣Smart ETF證券投資信託基金",
+    "fund_code": "00905",
+    "company_id": "A00045",
+    "issuer": "富蘭克林華美",
+    "holdings_count": 142,
+    "file": "fund_00905.json",
+    "year": 115,
+    "season": 4
+  },
+  {
+    "fund_name": "永豐台灣優選入息存股",
+    "full_name": "永豐台灣優選入息存股ETF證券投資信託基金",
+    "fund_code": "00907",
+    "company_id": "A00025",
+    "issuer": "永豐投信",
+    "holdings_count": 30,
+    "file": "fund_00907.json",
+    "year": 115,
+    "season": 4
+  },
+  {
+    "fund_name": "永豐台灣ESG低碳高息40",
+    "full_name": "永豐台灣ESG低碳高息40ETF證券投資信託基金",
+    "fund_code": "00930",
+    "company_id": "A00025",
+    "issuer": "永豐投信",
+    "holdings_count": 40,
+    "file": "fund_00930.json",
+    "year": 115,
+    "season": 4
+  },
+  {
+    "fund_name": "野村臺灣創新科技50",
+    "full_name": "野村臺灣創新科技50 ETF證券投資信託基金",
+    "fund_code": "00935",
+    "company_id": "A00032",
+    "issuer": "野村投信",
+    "holdings_count": 50,
+    "file": "fund_00935.json",
+    "year": 115,
+    "season": 4
+  },
+  {
+    "fund_name": "台新臺灣永續高息中小型",
+    "full_name": "台新臺灣永續高息中小型ETF證券投資信託基金",
+    "fund_code": "00936",
+    "company_id": "A00047",
+    "issuer": "台新投信",
+    "holdings_count": 43,
+    "file": "fund_00936.json",
+    "year": 115,
+    "season": 4
+  },
+  {
+    "fund_name": "統一台灣高息動能",
+    "full_name": "統一台灣高息動能ETF證券投資信託基金",
+    "fund_code": "00939",
+    "company_id": "A00009",
+    "issuer": "統一投信",
+    "holdings_count": 40,
+    "file": "fund_00939.json",
+    "year": 115,
+    "season": 4
+  },
+  {
+    "fund_name": "野村臺灣趨勢動能高股息",
+    "full_name": "野村臺灣趨勢動能高股息ETF證券投資信託基金",
+    "fund_code": "00944",
+    "company_id": "A00032",
+    "issuer": "野村投信",
+    "holdings_count": 50,
+    "file": "fund_00944.json",
+    "year": 115,
+    "season": 4
+  },
+  {
+    "fund_name": "台新臺灣IC設計動能",
+    "full_name": "台新臺灣IC設計動能ETF證券投資信託基金",
+    "fund_code": "00947",
+    "company_id": "A00047",
+    "issuer": "台新投信",
+    "holdings_count": 50,
+    "file": "fund_00947.json",
+    "year": 115,
+    "season": 4
+  },
+  {
+    "fund_name": "富蘭克林華美臺灣ESG永續高息",
+    "full_name": "富蘭克林華美臺灣ESG永續高息ETF證券投資信託基金",
+    "fund_code": "00961",
+    "company_id": "A00045",
+    "issuer": "富蘭克林華美",
+    "holdings_count": 30,
+    "file": "fund_00961.json",
+    "year": 115,
+    "season": 4
+  },
+  {
+    "fund_name": "台新臺灣AI優息動能",
+    "full_name": "台新臺灣AI優息動能ETF證券投資信託基金",
+    "fund_code": "00962",
+    "company_id": "A00047",
+    "issuer": "台新投信",
+    "holdings_count": 50,
+    "file": "fund_00962.json",
+    "year": 115,
+    "season": 4
+  },
+  {
+    "fund_name": "玉山臺灣市值動能50",
+    "full_name": "玉山臺灣市值動能50 ETF證券投資信託基金",
+    "fund_code": "009803",
+    "company_id": "A00008",
+    "issuer": "玉山投信",
+    "holdings_count": 90,
+    "file": "fund_009803.json",
+    "year": 115,
+    "season": 4
+  },
+  {
+    "fund_name": "華南永昌台灣優選50",
+    "full_name": "華南永昌台灣優選50ETF證券投資信託基金",
+    "fund_code": "009808",
+    "company_id": "A00012",
+    "issuer": "華南永昌",
+    "holdings_count": 50,
+    "file": "fund_009808.json",
+    "year": 115,
+    "season": 4
+  }
+]
